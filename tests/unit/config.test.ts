@@ -1,0 +1,424 @@
+import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { buildConfig, describeRules, serverTag } from '../../electron/singbox/config';
+import { DEFAULT_SETTINGS, type ServerProfile } from '../../shared/types';
+
+const SING_BOX = path.resolve(__dirname, '../../resources/bin/sing-box.exe');
+
+function makeServers(): ServerProfile[] {
+  const base = { subscriptionId: 'sub1', pinned: false, hidden: false, lastUsedAt: null, lastDelayMs: null, lastProbeAt: null, countryCode: null };
+  const s = (id: string, name: string, type: ServerProfile['type'], server: string, port: number, outbound: Record<string, unknown>, order: number): ServerProfile => ({
+    ...base,
+    id,
+    name,
+    type,
+    server,
+    port,
+    outbound,
+    order,
+  });
+  return [
+    s('a1', 'A1', 'vless', '203.0.113.10', 443, {
+      type: 'vless',
+      server: '203.0.113.10',
+      server_port: 443,
+      uuid: 'bf000d23-0752-40b4-affe-68f7707a9661',
+      flow: 'xtls-rprx-vision',
+      tls: {
+        enabled: true,
+        server_name: 'www.microsoft.com',
+        utls: { enabled: true, fingerprint: 'chrome' },
+        reality: { enabled: true, public_key: 't3j0bfbp5FkXqgikx-iq2-bF75rUkUn-fVvNTPc6ZyI', short_id: '0123456789abcdef' },
+      },
+    }, 0),
+    s('a2', 'A2', 'vless', 'v.example.com', 443, {
+      type: 'vless',
+      server: 'v.example.com',
+      server_port: 443,
+      uuid: 'bf000d23-0752-40b4-affe-68f7707a9661',
+      tls: { enabled: true, server_name: 'v.example.com', alpn: ['h2', 'http/1.1'] },
+      transport: { type: 'ws', path: '/ws', headers: { Host: 'v.example.com' } },
+    }, 1),
+    s('a3', 'A3', 'vmess', 'vm.example.com', 443, {
+      type: 'vmess',
+      server: 'vm.example.com',
+      server_port: 443,
+      uuid: 'bf000d23-0752-40b4-affe-68f7707a9661',
+      security: 'auto',
+      alter_id: 0,
+      tls: { enabled: true, server_name: 'vm.example.com' },
+      transport: { type: 'ws', path: '/vm' },
+    }, 2),
+    s('a4', 'A4', 'trojan', 't.example.com', 443, {
+      type: 'trojan',
+      server: 't.example.com',
+      server_port: 443,
+      password: 'trojan-password',
+      tls: { enabled: true, server_name: 't.example.com' },
+    }, 3),
+    s('a5', 'A5', 'shadowsocks', '203.0.113.11', 8388, {
+      type: 'shadowsocks',
+      server: '203.0.113.11',
+      server_port: 8388,
+      method: '2022-blake3-aes-128-gcm',
+      password: 'wirg2QBisC/lG55nKUg2AA==',
+    }, 4),
+    s('a6', 'A6', 'hysteria2', 'hy.example.com', 443, {
+      type: 'hysteria2',
+      server: 'hy.example.com',
+      server_port: 443,
+      password: 'hy2-password',
+      obfs: { type: 'salamander', password: 'obfs-secret' },
+      tls: { enabled: true, server_name: 'hy.example.com' },
+    }, 5),
+    s('a7', 'A7', 'tuic', 'tuic.example.com', 443, {
+      type: 'tuic',
+      server: 'tuic.example.com',
+      server_port: 443,
+      uuid: '2dd61d93-75d8-4da4-ac0e-6aece7eac365',
+      password: 'tuic-password',
+      congestion_control: 'bbr',
+      udp_relay_mode: 'native',
+      tls: { enabled: true, server_name: 'tuic.example.com', alpn: ['h3'] },
+    }, 6),
+    s('a8', 'A8', 'wireguard', '203.0.113.20', 51820, {
+      type: 'wireguard',
+      system: false,
+      mtu: 1408,
+      address: ['10.0.0.2/32'],
+      private_key: 'YC/+yLQWo99FF226KHf7dHsZlqcLVzC9fylY5ZoEnlE=',
+      peers: [
+        {
+          address: '203.0.113.20',
+          port: 51820,
+          public_key: 'p3bt0bDQY4EhxD8XZHCmc4iu3SAbLhR14ffDzfAr7lE=',
+          allowed_ips: ['0.0.0.0/0', '::/0'],
+          persistent_keepalive_interval: 25,
+        },
+      ],
+    }, 7),
+    s('a9', 'A9', 'socks', '127.0.0.1', 1080, { type: 'socks', server: '127.0.0.1', server_port: 1080, version: '5' }, 8),
+    s('a10', 'A10', 'http', '127.0.0.1', 8080, { type: 'http', server: '127.0.0.1', server_port: 8080 }, 9),
+  ];
+}
+
+function check(config: Record<string, unknown>): { ok: boolean; out: string } {
+  const file = path.join(os.tmpdir(), `detent-check-${process.pid}-${Math.random().toString(36).slice(2)}.json`);
+  fs.writeFileSync(file, JSON.stringify(config, null, 2));
+  const r = spawnSync(SING_BOX, ['check', '-c', file], { encoding: 'utf8', windowsHide: true });
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    /* ignore */
+  }
+  return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
+}
+
+describe('buildConfig', () => {
+  const servers = makeServers();
+  const cachePath = path.join(os.tmpdir(), 'detent-check-cache.db');
+  const common = { clashPort: 19190, clashSecret: 'secret', cachePath, logLevel: 'warn' as const };
+
+  it('system-proxy tunnel config passes sing-box check with smart routing', () => {
+    for (const includeRuleSets of [true, false]) {
+      const built = buildConfig({
+        ...common,
+        servers,
+        settings: { routingMode: 'smart', connectionMode: 'system-proxy' },
+        mode: 'tunnel',
+        proxyPort: 2080,
+        defaultServerId: 'a2',
+        includeRuleSets,
+      });
+      const r = check(built.config);
+      expect(r.out, r.out).toBe('');
+      expect(r.ok).toBe(true);
+      const cfg = built.config as any;
+      expect(cfg.inbounds[0]).toMatchObject({ type: 'mixed', listen: '127.0.0.1', listen_port: 2080 });
+      expect(cfg.outbounds[0]).toMatchObject({ type: 'selector', tag: 'proxy', default: serverTag('a2') });
+      expect(cfg.outbounds[0].outbounds).toContain(serverTag('a1'));
+      expect(cfg.outbounds[0].outbounds).toContain('direct');
+      // WireGuard lives in endpoints, not outbounds
+      expect(cfg.endpoints).toHaveLength(1);
+      expect(cfg.endpoints[0]).toMatchObject({ type: 'wireguard', tag: serverTag('a8') });
+      expect(cfg.outbounds.some((o: any) => o.type === 'wireguard')).toBe(false);
+      expect(cfg.route.final).toBe('proxy');
+      expect(cfg.route.default_domain_resolver).toBe('dns-local');
+      expect(cfg.experimental.clash_api).toEqual({ external_controller: '127.0.0.1:19190', secret: 'secret' });
+      // cache_file must live under experimental (top-level cache_file is rejected by sing-box 1.14).
+      expect(cfg.experimental.cache_file).toEqual({ enabled: true, path: cachePath });
+      expect(cfg.cache_file).toBeUndefined();
+      if (includeRuleSets) {
+        expect(cfg.route.rule_set.map((x: any) => x.tag)).toEqual(['geosite-ru', 'geoip-ru', 'geosite-ads']);
+      } else {
+        expect(cfg.route.rule_set).toBeUndefined();
+      }
+    }
+  });
+
+  it('TUN tunnel config passes sing-box check', () => {
+    const built = buildConfig({
+      ...common,
+      servers,
+      settings: { routingMode: 'smart', connectionMode: 'tun' },
+      mode: 'tunnel',
+      proxyPort: 2080,
+      defaultServerId: 'a1',
+      includeRuleSets: false,
+    });
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    const cfg = built.config as any;
+    expect(cfg.inbounds[0]).toMatchObject({ type: 'tun', interface_name: 'detent-tun', auto_route: true });
+  });
+
+  it('probe config has no inbounds and passes sing-box check', () => {
+    const built = buildConfig({
+      ...common,
+      servers,
+      settings: { routingMode: 'smart', connectionMode: 'system-proxy' },
+      mode: 'probe',
+      proxyPort: 2080,
+      defaultServerId: null,
+      includeRuleSets: false,
+    });
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    const cfg = built.config as any;
+    expect(cfg.inbounds).toEqual([]);
+    expect(cfg.outbounds[0].default).toBe(serverTag('a1'));
+  });
+
+  it('routing modes produce valid configs and matching readable rules', () => {
+    for (const routingMode of ['smart', 'all', 'rules', 'subscription'] as const) {
+      const built = buildConfig({
+        ...common,
+        servers,
+        settings: { routingMode, connectionMode: 'system-proxy' },
+        mode: 'tunnel',
+        proxyPort: 2080,
+        defaultServerId: 'a1',
+        includeRuleSets: routingMode === 'smart' || routingMode === 'rules',
+      });
+      const r = check(built.config);
+      expect(r.out, `${routingMode}: ${r.out}`).toBe('');
+      const cfg = built.config as any;
+      if (routingMode === 'rules') {
+        expect(cfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443 && x.action === 'reject')).toBe(true);
+      }
+      expect(built.ruleViews.rules.length).toBeGreaterThanOrEqual(3);
+      expect(built.ruleViews.rules[built.ruleViews.rules.length - 1].kind).toBe('final');
+    }
+  });
+
+  it('hides hidden servers from the selector and survives an empty server list', () => {
+    const withHidden = [{ ...servers[0], hidden: true }, servers[1]];
+    const built = buildConfig({
+      ...common,
+      servers: withHidden,
+      settings: { routingMode: 'smart', connectionMode: 'system-proxy' },
+      mode: 'tunnel',
+      proxyPort: 2080,
+      defaultServerId: 'a1',
+      includeRuleSets: false,
+    });
+    const cfg = built.config as any;
+    expect(cfg.outbounds[0].outbounds).not.toContain(serverTag('a1'));
+    expect(cfg.outbounds[0].default).toBe(serverTag('a2'));
+
+    const empty = buildConfig({
+      ...common,
+      servers: [],
+      settings: { routingMode: 'smart', connectionMode: 'system-proxy' },
+      mode: 'probe',
+      proxyPort: 2080,
+      defaultServerId: null,
+      includeRuleSets: false,
+    });
+    expect(check(empty.config).ok).toBe(true);
+    expect((empty.config as any).route.final).toBe('direct');
+  });
+
+  it('describeRules lists rule-sets only when enabled', () => {
+    expect(describeRules('smart', true).ruleSets).toHaveLength(3);
+    expect(describeRules('smart', false).ruleSets).toHaveLength(0);
+    expect(describeRules('all', true).rules.some((r) => r.id === 'ru-domains')).toBe(false);
+  });
+
+  it('rules mode honors per-rule toggles in config, rule-sets and the rule view', () => {
+    const mk = (rulesConfig: Record<string, boolean>, routingMode: 'rules' | 'smart' = 'rules') => {
+      const built = buildConfig({
+        ...common,
+        servers,
+        settings: { routingMode, connectionMode: 'system-proxy', rulesConfig },
+        mode: 'tunnel',
+        proxyPort: 2080,
+        defaultServerId: 'a1',
+        includeRuleSets: true,
+      });
+      const r = check(built.config);
+      expect(r.out, `${routingMode}/${JSON.stringify(rulesConfig)}: ${r.out}`).toBe('');
+      return built;
+    };
+
+    const allOff = mk({ ruDomains: false, ruIp: false, ads: false, quic: false });
+    const offCfg = allOff.config as any;
+    expect(offCfg.route.rule_set).toBeUndefined();
+    expect(offCfg.route.rules.some((x: any) => x.action === 'reject')).toBe(false);
+    expect(offCfg.route.rules.some((x: any) => x.rule_set)).toBe(false);
+    expect(offCfg.route.rules.some((x: any) => x.ip_is_private === true)).toBe(true);
+    expect(offCfg.route.final).toBe('proxy');
+    expect(allOff.ruleViews.ruleSets).toHaveLength(0);
+    const toggleRows = allOff.ruleViews.rules.filter((r) => r.toggleKey);
+    expect(toggleRows.map((r) => r.id)).toEqual(['ru-domains', 'ru-ip', 'ads', 'quic']);
+    expect(toggleRows.every((r) => r.enabled === false)).toBe(true);
+    expect(allOff.ruleViews.rules[allOff.ruleViews.rules.length - 1].kind).toBe('final');
+
+    const adsOff = mk({ ruDomains: true, ruIp: true, ads: false, quic: true });
+    const adsCfg = adsOff.config as any;
+    expect(adsCfg.route.rule_set.map((rs: any) => rs.tag)).toEqual(['geosite-ru', 'geoip-ru']);
+    expect(adsCfg.route.rules.some((x: any) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads'))).toBe(false);
+    expect(adsCfg.route.rules.some((x: any) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ru'))).toBe(true);
+    expect(adsCfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443 && x.action === 'reject')).toBe(true);
+    expect(adsOff.ruleViews.rules.find((r) => r.id === 'ads')?.enabled).toBe(false);
+    expect(adsOff.ruleViews.rules.find((r) => r.id === 'quic')?.enabled).toBe(true);
+    expect(adsOff.ruleViews.rules.find((r) => r.id === 'ru-domains')?.enabled).toBe(true);
+    expect(adsOff.ruleViews.ruleSets.map((rs) => rs.tag)).toEqual(['geosite-ru', 'geoip-ru']);
+
+    // Smart is a fixed preset: stale toggles must not change it.
+    const smartOff = mk({ ruDomains: false, ruIp: false, ads: false, quic: false }, 'smart');
+    const smartCfg = smartOff.config as any;
+    expect(smartCfg.route.rule_set.map((rs: any) => rs.tag)).toEqual(['geosite-ru', 'geoip-ru', 'geosite-ads']);
+    expect(smartCfg.route.rules.some((x: any) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads') && x.action === 'reject')).toBe(true);
+    expect(smartOff.ruleViews.rules.some((r) => r.toggleKey)).toBe(false);
+    expect(smartOff.ruleViews.ruleSets).toHaveLength(3);
+  });
+
+  it('per-app rules compile to process_name rules and appear in the rule view', () => {
+    const appRules = [
+      { id: 'a1', process: 'steam.exe', target: 'proxy' as const, enabled: true },
+      { id: 'a2', process: 'qbittorrent.exe', target: 'direct' as const, enabled: true },
+      { id: 'a3', process: 'bad.exe', target: 'block' as const, enabled: true },
+      { id: 'a4', process: 'off.exe', target: 'block' as const, enabled: false },
+    ];
+    const built = buildConfig({
+      ...common,
+      servers,
+      settings: { routingMode: 'smart', connectionMode: 'tun', appRules },
+      mode: 'tunnel',
+      proxyPort: 2080,
+      defaultServerId: 'a1',
+      includeRuleSets: true,
+    });
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    const cfg = built.config as any;
+    const procRules = cfg.route.rules.filter((x: any) => Array.isArray(x.process_name));
+    expect(procRules).toEqual([
+      { process_name: ['steam.exe'], action: 'route', outbound: 'proxy' },
+      { process_name: ['qbittorrent.exe'], action: 'route', outbound: 'direct' },
+      { process_name: ['bad.exe'], action: 'reject', method: 'default' },
+    ]);
+    // App rules sit before the geo/ru rules so they override them.
+    const firstProc = cfg.route.rules.findIndex((x: any) => Array.isArray(x.process_name));
+    const firstGeosite = cfg.route.rules.findIndex((x: any) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ru'));
+    expect(firstProc).toBeGreaterThan(-1);
+    expect(firstProc).toBeLessThan(firstGeosite);
+    expect(cfg.route.find_process).toBe(true);
+    const appViews = built.ruleViews.rules.filter((x) => x.kind === 'app');
+    expect(appViews.map((x) => `${x.title}:${x.target}`)).toEqual(['steam.exe:proxy', 'qbittorrent.exe:direct', 'bad.exe:block']);
+  });
+
+  it('subscription routing mode applies rules from the selected server subscription', () => {
+    const subscriptions = [
+      {
+        id: 'sub1',
+        name: 'Go VPN',
+        url: 'https://example.com/sub',
+        userAgentPreset: 'detent' as const,
+        customUserAgent: null,
+        sendHwid: false,
+        allowInsecureHttp: false,
+        autoUpdate: true,
+        updateIntervalMin: 60,
+        lastUpdatedAt: null,
+        lastError: null,
+        expireAt: null,
+        totalBytes: null,
+        usedBytes: null,
+        routing: [
+          { kind: 'domain-suffix' as const, value: 'example.com', target: 'direct' as const },
+          { kind: 'domain-keyword' as const, value: 'ads', target: 'block' as const },
+          { kind: 'ip-cidr' as const, value: '198.51.100.0/24', target: 'proxy' as const },
+          { kind: 'geoip' as const, value: 'RU', target: 'direct' as const },
+          { kind: 'final' as const, value: '', target: 'proxy' as const },
+        ],
+      },
+    ];
+    const built = buildConfig({
+      ...common,
+      servers,
+      subscriptions,
+      settings: { routingMode: 'subscription', connectionMode: 'system-proxy' },
+      mode: 'tunnel',
+      proxyPort: 2080,
+      defaultServerId: 'a1',
+      includeRuleSets: true,
+    });
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    const cfg = built.config as any;
+    expect(cfg.route.rule_set.map((x: any) => x.tag)).toEqual(['sub-geoip-ru']);
+    expect(cfg.route.rule_set[0].url).toContain('geoip-ru.srs');
+    const rules = cfg.route.rules;
+    expect(rules).toContainEqual({ domain_suffix: ['example.com'], action: 'route', outbound: 'direct' });
+    expect(rules).toContainEqual({ domain_keyword: ['ads'], action: 'reject', method: 'default' });
+    expect(rules).toContainEqual({ ip_cidr: ['198.51.100.0/24'], action: 'route', outbound: 'proxy' });
+    expect(rules).toContainEqual({ rule_set: ['sub-geoip-ru'], action: 'route', outbound: 'direct' });
+    expect(cfg.route.final).toBe('proxy');
+    expect(built.ruleViews.mode).toBe('subscription');
+    expect(built.ruleViews.rules.some((x) => x.id.startsWith('sub-') && x.detail === 'example.com')).toBe(true);
+    expect(built.ruleViews.rules[built.ruleViews.rules.length - 1].kind).toBe('final');
+    expect(built.ruleViews.ruleSets.map((x) => x.tag)).toEqual(['sub-geoip-ru']);
+
+    // Without rule sets the geoip rule is dropped from config and view, and MATCH,DIRECT makes final direct.
+    const directFinal = subscriptions.map((s) => ({
+      ...s,
+      routing: [
+        { kind: 'domain' as const, value: 'ok.test', target: 'direct' as const },
+        { kind: 'final' as const, value: '', target: 'direct' as const },
+      ],
+    }));
+    const built2 = buildConfig({
+      ...common,
+      servers,
+      subscriptions: directFinal,
+      settings: { routingMode: 'subscription', connectionMode: 'system-proxy' },
+      mode: 'tunnel',
+      proxyPort: 2080,
+      defaultServerId: 'a1',
+      includeRuleSets: false,
+    });
+    expect(check(built2.config).out).toBe('');
+    expect((built2.config as any).route.final).toBe('direct');
+    expect(built2.ruleViews.rules[built2.ruleViews.rules.length - 1].target).toBe('direct');
+
+    // Fallback: no subscription rules behaves like all-traffic.
+    const plain = buildConfig({
+      ...common,
+      servers,
+      subscriptions: [{ ...subscriptions[0], routing: null }],
+      settings: { routingMode: 'subscription', connectionMode: 'system-proxy' },
+      mode: 'tunnel',
+      proxyPort: 2080,
+      defaultServerId: 'a1',
+      includeRuleSets: true,
+    });
+    expect(check(plain.config).out).toBe('');
+    expect((plain.config as any).route.final).toBe('proxy');
+    expect(plain.ruleViews.rules[plain.ruleViews.rules.length - 1].detail).toBe('весь трафик через туннель');
+  });
+});

@@ -1,0 +1,529 @@
+/* ==========================================================================
+   Detent — base + layout
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+[role='button']:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+input,
+textarea {
+  user-select: text;
+  cursor: text;
+}
+
+img,
+svg {
+  display: block;
+}
+
+::selection {
+  background: var(--invert-bg);
+  color: var(--invert-fg);
+}
+
+/* thin, calm scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--hairline-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- App frame ---------- */
+
+.app {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* Window drag strip (Electron hidden title bar). Keeps room for native
+   window controls drawn by titleBarOverlay on the right. */
+.titlebar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--titlebar-h);
+  z-index: 60;
+  -webkit-app-region: drag;
+  pointer-events: none;
+}
+
+.titlebar__brand {
+  position: absolute;
+  left: var(--pad-x);
+  top: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+  pointer-events: none;
+}
+
+.titlebar__mark {
+  width: 14px;
+  height: 14px;
+  color: var(--live);
+}
+
+/* The "Авто" chip sits on the vertical axis of the connect button (which is centred
+   in the content area: the window, or the area right of the rail in the wide layout). */
+.titlebar__center {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
+/* Main region: screen content */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.screen__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: calc(var(--titlebar-h) + 6px) var(--pad-x) 24px;
+  scrollbar-gutter: stable;
+}
+
+.screen__scroll--flush {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* ---------- Tab bar (compact, bottom) ---------- */
+
+.tabbar {
+  position: relative;
+  z-index: 30;
+  order: 2;
+  height: var(--tabbar-h);
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  padding: 4px 10px 6px;
+  background: var(--bg);
+  border-top: 1px solid var(--hairline);
+}
+
+.tabbar__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--text-3);
+  font-size: var(--fs-tiny);
+  line-height: var(--lh-tiny);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition: color var(--dur-2) var(--ease);
+  -webkit-app-region: no-drag;
+}
+
+.tabbar__item:hover {
+  color: var(--text-2);
+}
+
+.tabbar__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 28px;
+  border-radius: var(--r-full);
+  transition:
+    background-color var(--dur-3) var(--ease),
+    color var(--dur-3) var(--ease),
+    transform var(--dur-2) var(--ease);
+}
+
+.tabbar__item:active .tabbar__icon {
+  transform: scale(0.94);
+}
+
+.tabbar__item[aria-selected='true'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tabbar__item[aria-selected='true'] .tabbar__icon {
+  background: var(--invert-bg);
+  color: var(--invert-fg);
+}
+
+/* ---------- Wide layout: rail ---------- */
+
+.layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.layout__main {
+  order: 1;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 820px) {
+  .layout {
+    flex-direction: row;
+  }
+  .layout__main {
+    order: 2;
+  }
+  .tabbar {
+    order: 1;
+    flex: none;
+    width: var(--rail-w);
+    height: 100%;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 56px 10px 16px;
+    border-top: 0;
+    border-right: 1px solid var(--hairline);
+  }
+  .tabbar__item {
+    flex: none;
+    padding: 8px 0 10px;
+    gap: 4px;
+  }
+  .tabbar__item[aria-selected='true'] {
+    background: transparent;
+  }
+  .home__inner,
+  .stats__inner,
+  .settings__inner {
+    max-width: 560px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+/* ---------- Typography helpers ---------- */
+
+.t-large {
+  font-size: var(--fs-large);
+  line-height: var(--lh-large);
+  font-weight: 650;
+  letter-spacing: -0.022em;
+}
+
+.t-title {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+
+.t-headline {
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.t-body {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.t-sub {
+  font-size: var(--fs-sub);
+  line-height: var(--lh-sub);
+  color: var(--text-2);
+}
+
+.t-caption {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+}
+
+.t-num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: -0.01em;
+}
+
+.dim {
+  color: var(--text-2);
+}
+.dim3 {
+  color: var(--text-3);
+}
+.live {
+  color: var(--live);
+}
+.warn {
+  color: var(--warn);
+}
+.danger {
+  color: var(--danger);
+}
+
+/* ---------- Generic surfaces ---------- */
+
+.card {
+  background: var(--surface-1);
+  border-radius: var(--r-xl);
+}
+
+.group {
+  background: var(--surface-1);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+
+.group__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 52px;
+  padding: 12px var(--sp-4);
+}
+
+.group__row + .group__row::before {
+  content: '';
+  position: absolute;
+  left: var(--sp-4);
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: var(--hairline);
+}
+
+.group__row--tappable {
+  width: 100%;
+  text-align: left;
+  transition: background-color var(--dur-1) var(--ease);
+}
+
+.group__row--tappable:hover {
+  background: var(--surface-hover);
+}
+
+.group__row--tappable:active {
+  background: var(--surface-press);
+}
+
+.group__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.group__hint {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+  margin-top: 2px;
+}
+
+.group__value {
+  color: var(--text-2);
+  font-size: var(--fs-sub);
+}
+
+.section-title {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  padding: 0 var(--sp-4);
+  margin: var(--sp-6) 0 var(--sp-2);
+}
+
+.section-title:first-child {
+  margin-top: 0;
+}
+
+/* ---------- Utility ---------- */
+
+.row {
+  display: flex;
+  align-items: center;
+}
+.row--between {
+  justify-content: space-between;
+}
+.gap-1 {
+  gap: 4px;
+}
+.gap-2 {
+  gap: 8px;
+}
+.gap-3 {
+  gap: 12px;
+}
+.gap-4 {
+  gap: 16px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nodrag {
+  -webkit-app-region: no-drag;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.fade-in {
+  animation: fade-in var(--dur-3) var(--ease) both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.screen-enter {
+  animation: screen-enter var(--dur-3) var(--ease) both;
+}
+@keyframes screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.push-enter {
+  animation: push-enter var(--dur-3) var(--ease) both;
+}
+@keyframes push-enter {
+  from {
+    opacity: 0.4;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in,
+  .screen-enter,
+  .push-enter {
+    animation: none;
+  }
+  * {
+    transition-duration: 1ms !important;
+  }
+}

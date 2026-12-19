@@ -1,0 +1,53 @@
+/* Android WebView touches on top of the desktop stylesheet. The desktop UI is already laid out for
+   a 360–380 px window, so only touch ergonomics need adjusting — no visual changes. */
+
+html,
+body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Momentum scrolling inside every scroll container. */
+.home,
+.push__scroll,
+.stats__scroll,
+.settings__scroll,
+.sheet__body,
+.rules-wrap,
+.logs-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* No hover-dependent affordances on touch: active states carry the feedback. */
+@media (hover: none) {
+  .tabbar__item:hover {
+    color: inherit;
+  }
+}
+
+/* Android keyboard: keep the sheet above the IME and let its body scroll. */
+.sheet__body {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* The desktop row menu button appears on hover; touch screens have no hover, so keep the ⋮
+   button always visible and in the flow (next to the ping / selection check). */
+.srv-row__more {
+  position: static;
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  color: var(--text-3);
+}
+.srv-row__more:active {
+  background: var(--surface-2);
+  color: var(--text);
+}

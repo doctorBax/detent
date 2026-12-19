@@ -1,0 +1,46 @@
+# Windows installer (NSIS) configuration for electron-builder.
+#   npm run dist:win   ->  release/Detent-Setup-<version>.exe
+appId: com.detent.app
+productName: Detent
+copyright: Copyright © 2026 Detent
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - package.json
+  - "!node_modules/**"
+  - "!dist/**/*.map"
+extraResources:
+  - from: resources/bin
+    to: bin
+    filter:
+      - "**/*"
+  - from: resources/icons
+    to: icons
+    filter:
+      - "**/*"
+asar: true
+npmRebuild: false
+compression: normal
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/icons/icon.ico
+  artifactName: Detent-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Detent
+  uninstallDisplayName: Detent
+  installerIcon: resources/icons/icon.ico
+  uninstallerIcon: resources/icons/icon.ico
+  installerHeaderIcon: resources/icons/icon.ico
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true

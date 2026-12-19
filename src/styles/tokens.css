@@ -1,0 +1,208 @@
+/* ==========================================================================
+   Detent — design tokens
+   Concept A "Detent": a precise hardware instrument in Apple's idiom.
+   Black-first, tonal surfaces, inversion as the primary state signal,
+   colour only as a signal. No glass, no gradients, no decorative shadows.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Onest';
+  src: url('../assets/fonts/Onest-Variable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Golos Text';
+  src: url('../assets/fonts/GolosText-Variable.ttf') format('truetype');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Typography */
+  --font-ui: 'Onest', 'Golos Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-num: 'Onest', 'Golos Text', ui-rounded, system-ui, sans-serif;
+
+  --fs-large: 30px;
+  --lh-large: 34px;
+  --fs-title: 20px;
+  --lh-title: 25px;
+  --fs-headline: 17px;
+  --lh-headline: 22px;
+  --fs-body: 15px;
+  --lh-body: 21px;
+  --fs-sub: 13px;
+  --lh-sub: 18px;
+  --fs-caption: 12px;
+  --lh-caption: 16px;
+  --fs-tiny: 11px;
+  --lh-tiny: 14px;
+  --fs-timer: 34px;
+  --fs-timer-lg: 44px;
+  --fs-ping: 28px;
+
+  /* Spacing (4pt grid) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+
+  /* Concentric radii: child radius = parent radius − padding */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-2xl: 34px;
+  --r-full: 999px;
+
+  /* Layout */
+  --pad-x: 16px;
+  --titlebar-h: 38px;
+  --tabbar-h: 64px;
+  --rail-w: 88px;
+
+  /* Motion — critically damped, calm. No bounce. */
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 240ms;
+  --dur-4: 320ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-io: cubic-bezier(0.45, 0, 0.2, 1);
+
+  /* Semantic colours (overridden per theme below) */
+  --live: #30d158;
+  --live-ink: #04140a;
+  --warn: #ff9f0a;
+  --danger: #ff453a;
+  --warn-ink: #1c1200;
+
+  --ring: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------- Dark (default) ---------- */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --bg-veil: rgba(0, 0, 0, 0.82);
+  --surface-1: #101012;
+  --surface-2: #19191c;
+  --surface-3: #242428;
+  --surface-4: #2f2f34;
+  --surface-press: #1f1f23;
+  --surface-hover: rgba(255, 255, 255, 0.055);
+
+  --text: #f5f5f7;
+  --text-2: rgba(235, 235, 245, 0.62);
+  --text-3: rgba(235, 235, 245, 0.36);
+  --text-4: rgba(235, 235, 245, 0.2);
+
+  --hairline: rgba(255, 255, 255, 0.085);
+  --hairline-strong: rgba(255, 255, 255, 0.16);
+
+  /* Inversion: the connected signal without colour */
+  --invert-bg: #f5f5f7;
+  --invert-fg: #0a0a0b;
+  --invert-sub: rgba(10, 10, 11, 0.55);
+
+  --live: #30d158;
+  --live-soft: rgba(48, 209, 88, 0.14);
+  --live-ink: #04140a;
+  --warn: #ff9f0a;
+  --warn-soft: rgba(255, 159, 10, 0.14);
+  --danger: #ff453a;
+  --danger-soft: rgba(255, 69, 58, 0.14);
+
+  --scrim: rgba(0, 0, 0, 0.62);
+  --sheet-bg: #131315;
+  --toast-bg: #2a2a2e;
+
+  --control-idle-bg: #1a1a1d;
+  --control-idle-bg-press: #242428;
+  --control-idle-fg: #f5f5f7;
+
+  --chart-line: #f5f5f7;
+  --chart-line-2: rgba(235, 235, 245, 0.42);
+  --chart-fill: rgba(245, 245, 247, 0.1);
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  --chart-axis: rgba(235, 235, 245, 0.4);
+}
+
+/* ---------- Light ---------- */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --bg-veil: rgba(255, 255, 255, 0.86);
+  --surface-1: #f4f4f6;
+  --surface-2: #ebebee;
+  --surface-3: #e1e1e5;
+  --surface-4: #d4d4d9;
+  --surface-press: #e6e6ea;
+  --surface-hover: rgba(0, 0, 0, 0.04);
+
+  --text: #111113;
+  --text-2: rgba(60, 60, 67, 0.64);
+  --text-3: rgba(60, 60, 67, 0.38);
+  --text-4: rgba(60, 60, 67, 0.2);
+
+  --hairline: rgba(0, 0, 0, 0.085);
+  --hairline-strong: rgba(0, 0, 0, 0.16);
+
+  --invert-bg: #111113;
+  --invert-fg: #f7f7f8;
+  --invert-sub: rgba(247, 247, 248, 0.56);
+
+  --live: #1f8a3e;
+  --live-soft: rgba(31, 138, 62, 0.12);
+  --live-ink: #ffffff;
+  --warn: #b45309;
+  --warn-soft: rgba(180, 83, 9, 0.12);
+  --danger: #d70015;
+  --danger-soft: rgba(215, 0, 21, 0.1);
+
+  --scrim: rgba(0, 0, 0, 0.32);
+  --sheet-bg: #ffffff;
+  --toast-bg: #1c1c1f;
+
+  --control-idle-bg: #ececef;
+  --control-idle-bg-press: #e0e0e4;
+  --control-idle-fg: #111113;
+
+  --chart-line: #111113;
+  --chart-line-2: rgba(17, 17, 19, 0.4);
+  --chart-fill: rgba(17, 17, 19, 0.08);
+  --chart-grid: rgba(0, 0, 0, 0.07);
+  --chart-axis: rgba(60, 60, 67, 0.42);
+
+  --ring: rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Green accent option (Settings → «Зелёный акцент при подключении») ---------- */
+:root[data-green-accent='true'] {
+  --invert-bg: var(--live);
+  --invert-fg: var(--live-ink);
+  --invert-sub: rgba(0, 0, 0, 0.5);
+}
+:root[data-theme='light'][data-green-accent='true'] {
+  --invert-fg: #ffffff;
+  --invert-sub: rgba(255, 255, 255, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 1ms;
+    --dur-2: 1ms;
+    --dur-3: 1ms;
+    --dur-4: 1ms;
+  }
+}

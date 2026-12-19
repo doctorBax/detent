@@ -1,0 +1,46 @@
+{
+  "name": "detent",
+  "productName": "Detent",
+  "version": "0.1.0",
+  "description": "Detent — a calm, precise VPN client for sing-box",
+  "private": true,
+  "main": "dist/main/index.cjs",
+  "author": "Detent",
+  "license": "MIT",
+  "scripts": {
+    "build:main": "node scripts/build-main.mjs",
+    "build:renderer": "vite build",
+    "build": "npm run build:main && npm run build:renderer",
+    "start": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win --x64",
+    "dist:android": "node scripts/build-android.mjs",
+    "dev:web": "vite --port 5199 --strictPort",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/windows-real.e2e.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
+    "icons": "node scripts/make-icons.mjs",
+    "shots": "node scripts/shots.mjs",
+    "test:android": "node tests/android/web-mock.e2e.mjs"
+  },
+  "dependencies": {
+    "flag-icons": "^7.9.0",
+    "ws": "^8.23.3",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@types/ws": "^8.18.1",
+    "@vitejs/plugin-react": "^5.1.1",
+    "electron": "45.8.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.0",
+    "playwright-core": "^1.66.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^4.0.18"
+  }
+}
