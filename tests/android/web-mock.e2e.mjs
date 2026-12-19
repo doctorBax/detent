@@ -187,9 +187,11 @@ try {
     assert(tabs.map((s) => s.trim()).join('|') === 'Главная|Статистика|Настройки', `tabs: ${tabs.join('|')}`);
     assert((await page.locator('.titlebar__brand').innerText()).trim() === 'detent', 'titlebar brand');
     const markHtml = await page.locator('.titlebar__mark').innerHTML();
-    assert(markHtml.includes('orb-body-') && (await page.locator('.titlebar__mark g circle').count()) >= 2, 'orb mark rendered');
+    assert(markHtml.includes('orb-shade-') && (await page.locator('.titlebar__mark g circle').count()) >= 2, 'orb mark rendered');
     const markFill = await page.locator('.titlebar__mark g circle').first().getAttribute('fill');
-    assert(markFill && markFill.startsWith('url(#orb-body-'), `orb body gradient fill: ${markFill}`);
+    assert(markFill === 'currentColor', `orb base uses currentColor: ${markFill}`);
+    const markColor = await page.evaluate(() => getComputedStyle(document.querySelector('.titlebar__mark')).color);
+    assert(markColor === 'rgb(48, 209, 88)', `orb mark follows default green accent: ${markColor}`);
     assert((await page.evaluate(() => window.__detentPlatform)) === 'android', 'platform marker set');
     assert((await page.locator('.titlebar__auto').count()) === 1, 'failover auto chip on titlebar');
   });
@@ -260,6 +262,8 @@ try {
     const caption = await txt('.ping-readout__caption');
     assert(caption.includes('пинг') && !/\b40\b/.test(caption) && !caption.includes('мс'), `caption never repeats the ms value: ${caption}`);
     assert((await txt('.home__state-text')) === 'Отключено', 'disconnected label');
+    assert((await page.locator('.round-ctl').getAttribute('data-orb')) === 'idle', 'idle orb when disconnected');
+    assert((await page.evaluate(() => document.querySelector('.round-ctl__orb--idle stop')?.getAttribute('stop-color'))) === '#55565d', 'idle orb is grey');
     await click('.round-ctl');
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'connected label');
     const vs = await page.evaluate(() => window.__test.vpnStarts[0]);
@@ -277,8 +281,19 @@ try {
     const aTag = sel.outbounds.find((t) => typeof t === 'string' && t !== 'direct');
     assert(sel.default === aTag, 'default = first server');
     assert((await page.locator('.round-ctl').getAttribute('data-tone')) === 'connected', 'connected tone');
-    const ring = await page.evaluate(() => ({ circles: document.querySelectorAll('.round-ctl__ring circle').length, orbit: document.querySelectorAll('.round-ctl__ring .round-ctl__orbit').length }));
-    assert(ring.circles === 1 && ring.orbit === 0, `ring plain while connected: ${JSON.stringify(ring)}`);
+    assert((await page.locator('.round-ctl').getAttribute('data-orb')) === 'active', 'active orb while connected');
+    const orb = await page.evaluate(() => ({
+      sphere: document.querySelectorAll('.round-ctl__orb').length,
+      canvas: document.querySelectorAll('.round-ctl__overlay').length,
+      ring: document.querySelectorAll('.round-ctl__ring').length,
+      stop: document.querySelector('.round-ctl__orb--active stop')?.getAttribute('stop-color'),
+      fade: getComputedStyle(document.querySelector('.round-ctl__orb--active')).transitionDuration,
+    }));
+    assert(orb.sphere === 2 && orb.canvas === 2 && orb.ring === 0, `orb layers rendered without a permanent ring: ${JSON.stringify(orb)}`);
+    assert(orb.stop === '#1fb24c', `active orb uses green accent palette: ${orb.stop}`);
+    assert(orb.fade.includes('0.42s'), `orb cross-fades smoothly: ${orb.fade}`);
+    const size = await page.evaluate(() => document.querySelector('.round-ctl').getBoundingClientRect().width);
+    assert(Math.round(size) === 170, `orb control size: ${size}`);
     const t1 = await txt('.round-ctl__timer');
     assert(/^00:00:\d\d$/.test(t1), `timer format: ${t1}`);
     await waitFor(async () => (await txt('.round-ctl__timer')) !== t1, 'timer ticks', 3000);
@@ -316,6 +331,7 @@ try {
     assert(Math.abs(topWhileDisconnecting.ping - topWhileConnected.ping) < 0.5, 'ping readout must not jump while disconnecting');
     assert(topWhileDisconnecting.sub === 'Берлин', `disconnecting keeps the server subtitle: ${topWhileDisconnecting.sub}`);
     await waitFor(async () => (await txt('.home__state-text')) === 'Отключено', 'disconnected label');
+    assert((await page.locator('.round-ctl').getAttribute('data-orb')) === 'idle', 'orb returns to idle');
     const topAfterDisconnect = await page.evaluate(() => document.querySelector('.server-card').getBoundingClientRect().top);
     assert(Math.abs(topAfterDisconnect - topWhileConnected.card) < 0.5, 'card returns to the same position after disconnect');
     await page.evaluate(() => { window.__test.vpnStopDelayMs = 25; });
@@ -418,6 +434,8 @@ try {
     await page.locator('.accent-swatch[data-swatch="blue"]').click();
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'blue', 'accent blue applied');
     assert((await invBg()) === '#3f9eff', `invert-bg blue: ${await invBg()}`);
+    const markBlue = await page.evaluate(() => getComputedStyle(document.querySelector('.titlebar__mark')).color);
+    assert(markBlue === 'rgb(63, 158, 255)', `titlebar orb mark follows blue accent: ${markBlue}`);
     await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.accentColor)) === 'blue', 'accentColor blue persisted');
     await page.locator('.accent-swatch[data-swatch="mono"]').click();
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'mono', 'accent mono applied');
@@ -581,6 +599,27 @@ try {
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'connected');
     const vsKill = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].killSwitch);
     assert(vsKill === true, 'kill switch flag passed to native vpnStart');
+    // Active orb follows the selected accent live.
+    await tab(2).click();
+    await page.waitForSelector('.settings__title');
+    await openSection('Внешний вид');
+    await page.locator('.accent-swatch[data-swatch="blue"]').click();
+    await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'blue', 'blue accent live');
+    await back();
+    await page.waitForSelector('.settings__title');
+    await tab(0).click();
+    await waitFor(async () => (await page.evaluate(() => document.querySelector('.round-ctl')?.dataset.accent)) === 'blue', 'orb accent prop blue');
+    assert((await page.evaluate(() => document.querySelector('.round-ctl__orb--active stop')?.getAttribute('stop-color'))) === '#3a95ea', 'active orb palette blue');
+    await tab(2).click();
+    await page.waitForSelector('.settings__title');
+    await openSection('Внешний вид');
+    await page.locator('.accent-swatch[data-swatch="green"]').click();
+    await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'green', 'green accent restored');
+    await back();
+    await page.waitForSelector('.settings__title');
+    await tab(0).click();
+    await waitFor(async () => (await page.evaluate(() => document.querySelector('.round-ctl__orb--active stop')?.getAttribute('stop-color'))) === '#1fb24c', 'active orb palette back to green');
+    await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'still connected after accent switch');
     await tab(1).click();
     await page.waitForSelector('.stats__cards');
     assert((await page.locator('.stats-card__title').first().innerText()).trim() === 'Скорость сейчас', 'speed card');

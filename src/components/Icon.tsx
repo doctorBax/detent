@@ -213,31 +213,43 @@ export function Icon({ name, size = 22, stroke = 1.7, className, style, filled }
   );
 }
 
-/** The Detent logo: a glossy green orb (the app icon in miniature). */
+/**
+ * The Detent logo: the app icon orb in miniature. The base takes `currentColor`
+ * (`--live`, i.e. the selected accent palette); shading/sheen are neutral overlays,
+ * so the mark recolours with the accent just like the connection controls.
+ */
 export function DetentMark({ size = 16, className, style }: { size?: number; className?: string; style?: CSSProperties }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const body = `orb-body-${uid}`;
+  const shade = `orb-shade-${uid}`;
+  const sheen = `orb-sheen-${uid}`;
   const clip = `orb-clip-${uid}`;
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className={className} style={style} aria-hidden="true">
       <defs>
-        <radialGradient id={body} cx="46%" cy="34%" r="72%">
-          <stop offset="0%" stopColor="#9be0aa" />
-          <stop offset="22%" stopColor="#3cb359" />
-          <stop offset="52%" stopColor="#0a7a2f" />
-          <stop offset="84%" stopColor="#03481b" />
-          <stop offset="100%" stopColor="#01290f" />
+        <radialGradient id={shade} cx="50%" cy="50%" r="52%">
+          <stop offset="0%" stopColor="#000000" stopOpacity="0" />
+          <stop offset="58%" stopColor="#000000" stopOpacity="0" />
+          <stop offset="82%" stopColor="#000000" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#000000" stopOpacity="0.56" />
         </radialGradient>
+        <linearGradient id={sheen} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.82" />
+          <stop offset="18%" stopColor="#ffffff" stopOpacity="0.5" />
+          <stop offset="42%" stopColor="#ffffff" stopOpacity="0.2" />
+          <stop offset="62%" stopColor="#ffffff" stopOpacity="0.04" />
+          <stop offset="78%" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
         <clipPath id={clip}>
           <circle cx="32" cy="32" r="29" />
         </clipPath>
       </defs>
       <g clipPath={`url(#${clip})`}>
-        <circle cx="32" cy="32" r="29" fill={`url(#${body})`} />
-        <ellipse cx="32" cy="17" rx="19" ry="8" fill="#eef9ef" opacity="0.55" />
-        <ellipse cx="27" cy="13.5" rx="8" ry="3" fill="#ffffff" opacity="0.8" />
-        <ellipse cx="32" cy="51" rx="17" ry="8" fill="#4a9e6a" opacity="0.32" />
-        <circle cx="32" cy="32" r="29" stroke="#001208" strokeOpacity="0.55" strokeWidth="4" />
+        <circle cx="32" cy="32" r="29" fill="currentColor" />
+        <ellipse cx="32" cy="18" rx="21" ry="13" fill={`url(#${sheen})`} />
+        <ellipse cx="27" cy="13.5" rx="8" ry="3" fill="#ffffff" opacity="0.85" />
+        <ellipse cx="32" cy="51" rx="17" ry="8" fill="#ffffff" opacity="0.16" />
+        <circle cx="32" cy="32" r="29" fill={`url(#${shade})`} />
+        <circle cx="32" cy="32" r="29" stroke="#000000" strokeOpacity="0.35" strokeWidth="3" />
       </g>
     </svg>
   );

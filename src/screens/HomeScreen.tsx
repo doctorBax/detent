@@ -228,7 +228,7 @@ export function HomeScreen() {
     <div className="home home--top screen-enter">
       <div className="home__inner">
         <div className="home__btn-wrap">
-          <RoundControl tunnel={tunnel} onToggle={onToggle} />
+          <RoundControl tunnel={tunnel} onToggle={onToggle} accent={settings.accentColor} />
         </div>
         <div className="home__state" data-tone={stateTone}>
           <span className="home__state-text" data-tone={stateTone}>

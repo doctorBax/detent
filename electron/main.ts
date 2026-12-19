@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AppController } from './controller';
+import { trayIconName } from './tray-state';
 import type { AppSettings, RendererCommand, TunnelSnapshot } from '../shared/types';
 
 const APP_ID = 'com.detent.app';
@@ -45,6 +46,7 @@ let shuttingDown = false;
 let trayTipTimer: NodeJS.Timeout | null = null;
 let trayRebuildCounter = 0;
 let trayRefreshTimer: NodeJS.Timeout | null = null;
+let trayIconKey = '';
 let currentSettings: AppSettings | null = null;
 
 function resourcesDir(): string {
@@ -211,6 +213,7 @@ async function bootstrapApp(): Promise<void> {
   };
   controller.on('snapshot', (s: TunnelSnapshot) => {
     send('detent:snapshot', s);
+    updateTrayIcon(iconsDir);
     scheduleTrayRefresh(s);
   });
   controller.on('ping', (p) => {
@@ -221,6 +224,7 @@ async function bootstrapApp(): Promise<void> {
   controller.on('data', (d: { settings: AppSettings }) => {
     currentSettings = d.settings;
     send('detent:data', d);
+    updateTrayIcon(iconsDir);
     scheduleTrayRefresh(controller!.engine.getSnapshot(), true);
   });
   controller.on('progress', (p) => send('detent:progress', p));
@@ -373,15 +377,23 @@ function showWindow(): void {
 // ------------------------------------------------------------------ tray
 
 function trayIconPath(iconsDir: string): string {
-  const dark = nativeTheme.shouldUseDarkColors;
-  return path.join(iconsDir, dark ? 'tray-light.ico' : 'tray-dark.ico');
+  const phase = controller?.engine.getSnapshot().phase ?? 'disconnected';
+  const accent = currentSettings?.accentColor ?? 'green';
+  const darkTaskbar = nativeTheme.shouldUseDarkColors;
+  const primary = path.join(iconsDir, trayIconName(phase, accent, darkTaskbar));
+  if (fs.existsSync(primary)) return primary;
+  return path.join(iconsDir, darkTaskbar ? 'tray-light.ico' : 'tray-dark.ico');
 }
 
 function updateTrayIcon(iconsDir: string): void {
   if (!tray || tray.isDestroyed()) return;
   try {
-    const img = nativeImage.createFromPath(trayIconPath(iconsDir));
-    if (!img.isEmpty()) tray.setImage(img);
+    const p = trayIconPath(iconsDir);
+    if (p === trayIconKey) return;
+    const img = nativeImage.createFromPath(p);
+    if (img.isEmpty()) return;
+    tray.setImage(img);
+    trayIconKey = p;
   } catch {
     /* ignore */
   }
@@ -389,8 +401,10 @@ function updateTrayIcon(iconsDir: string): void {
 
 function createTray(iconsDir: string): void {
   try {
-    const img = nativeImage.createFromPath(trayIconPath(iconsDir));
+    const iconPath = trayIconPath(iconsDir);
+    const img = nativeImage.createFromPath(iconPath);
     tray = new Tray(img.isEmpty() ? path.join(iconsDir, 'tray-light.ico') : img);
+    trayIconKey = img.isEmpty() ? '' : iconPath;
     tray.setToolTip('Detent');
     tray.on('click', () => {
       if (win && win.isVisible() && !win.isMinimized()) win.hide();

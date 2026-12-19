@@ -1,5 +1,6 @@
 // Generates app + tray icons (PNG/ICO) from a vector SVG using the installed Chrome via Playwright.
-// Output: resources/icons/{icon.ico, icon.png, 256x256.png, tray-light.*, tray-dark.*}
+// Output: resources/icons/{icon.ico, icon.png, 256x256.png}
+//         resources/icons/tray-{idle|green|blue|cyan|amber|pink|mono}-{light|dark}.{ico,png}
 //         public/favicon.png
 //         android/app/res/mipmap-*/ic_launcher[_round].png, drawable-xxxhdpi/ic_launcher_foreground.png
 //
@@ -7,7 +8,7 @@
 // Desktop icons use a black rounded tile (transparent corners); Android's adaptive foreground
 // carries the orb alone (black background colour), slightly larger than the desktop proportion.
 import { chromium } from 'playwright-core';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const CHROME = [
@@ -70,87 +71,85 @@ const PALETTES = {
     seam: '#023d18',
     rim: '#0a4020',
   },
-  // Bright green for dark Windows taskbars (tray icon, no tile).
-  trayLight: {
-    body: [
-      ['0%', '#7bea96'],
-      ['32%', '#44d86c'],
-      ['64%', '#2cc356'],
-      ['86%', '#1ca844'],
-      ['100%', '#0e7a30'],
-    ],
-    sheen: [
-      ['0%', '#ffffff', 1],
-      ['12%', '#f2fff5', 1],
-      ['28%', '#d9fbe1', 1],
-      ['45%', '#b5f2c4', 1],
-      ['62%', '#8be2a3', 1],
-      ['78%', '#5fd080', 1],
-      ['100%', '#39b85f', 0],
-    ],
-    glint: [
-      ['0%', '#ffffff', 1],
-      ['25%', '#f4fff7', 1],
-      ['55%', '#dcfbe4', 0.85],
-      ['100%', '#c2f4d0', 0],
-    ],
-    bounce: [
-      ['0%', '#3fae60', 0],
-      ['40%', '#58c078', 0.3],
-      ['75%', '#7ad697', 0.75],
-      ['100%', '#96e4ae', 0.55],
-    ],
-    vignette: [
-      ['0%', '#00300f', 0],
-      ['68%', '#00300f', 0],
-      ['88%', '#00280d', 0.3],
-      ['100%', '#001e09', 0.78],
-    ],
-    seam: '#0b5a24',
-    rim: '#0c6a2c',
-  },
-  // Deeper green for light Windows taskbars.
-  trayDark: {
-    body: [
-      ['0%', '#3fb45c'],
-      ['32%', '#259a45'],
-      ['64%', '#1b883b'],
-      ['86%', '#147330'],
-      ['100%', '#0a5421'],
-    ],
-    sheen: [
-      ['0%', '#f4fff6', 1],
-      ['14%', '#e2f8e7', 1],
-      ['32%', '#c4eecd', 1],
-      ['50%', '#9ee0af', 1],
-      ['68%', '#72cd8a', 1],
-      ['84%', '#44b25f', 1],
-      ['100%', '#229443', 0],
-    ],
-    glint: [
-      ['0%', '#ffffff', 1],
-      ['30%', '#eefbf1', 1],
-      ['60%', '#cdeed5', 0.8],
-      ['100%', '#aee2bb', 0],
-    ],
-    bounce: [
-      ['0%', '#2b8f47', 0],
-      ['40%', '#3aa055', 0.3],
-      ['75%', '#4fb56a', 0.72],
-      ['100%', '#62c27a', 0.5],
-    ],
-    vignette: [
-      ['0%', '#001d09', 0],
-      ['68%', '#001d09', 0],
-      ['88%', '#001a08', 0.34],
-      ['100%', '#001507', 0.82],
-    ],
-    seam: '#064519',
-    rim: '#0a5220',
-  },
+
 };
 
 const stops = (list) => list.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('');
+
+// ---------- Tray palettes (idle grey + one per accent, two taskbar variants) ----------
+// Naming: `-light` = bright orb for a dark Windows taskbar; `-dark` = deeper orb for a light one.
+const TRAY_ACCENTS = {
+  green: { light: '#30d158', dark: '#1f8a3e' },
+  blue: { light: '#3f9eff', dark: '#1565c0' },
+  cyan: { light: '#32d0df', dark: '#0b7f8a' },
+  amber: { light: '#ffb02e', dark: '#b25e00' },
+  pink: { light: '#ff6fa5', dark: '#c2185b' },
+  mono: { light: '#f5f5f7', dark: '#111113' },
+};
+const TRAY_IDLE = { light: '#a9acb4', dark: '#6c6f77' };
+
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+function mix(a, b, t) {
+  const A = hexToRgb(a);
+  const B = hexToRgb(b);
+  const c = A.map((v, i) => Math.round(v + (B[i] - v) * t));
+  return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+/** Neutral-overlay glossy orb built around a single base colour (fits all accents + grey). */
+function trayPalette(base, variant) {
+  const white = '#ffffff';
+  const black = '#000000';
+  const l = (t) => mix(base, white, t);
+  const d = (t) => mix(base, black, t);
+  const lite = variant === 'light';
+  return {
+    body: [
+      ['0%', l(lite ? 0.2 : 0.1)],
+      ['32%', base],
+      ['64%', d(0.22)],
+      ['86%', d(0.42)],
+      ['100%', d(0.68)],
+    ],
+    sheen: [
+      ['0%', mix(white, base, 0.04), 1],
+      ['10%', mix(white, base, 0.12), 1],
+      ['20%', l(0.7), 1],
+      ['32%', l(0.5), 1],
+      ['45%', l(0.28), 1],
+      ['58%', l(0.07), 1],
+      ['72%', d(0.16), 1],
+      ['86%', d(0.36), 1],
+      ['100%', d(0.5), 0],
+    ],
+    glint: [
+      ['0%', '#ffffff', 1],
+      ['20%', mix(white, base, 0.06), 1],
+      ['45%', mix(white, base, 0.22), 1],
+      ['70%', l(0.5), 0.8],
+      ['100%', l(0.35), 0],
+    ],
+    bounce: [
+      ['0%', l(0.18), 0],
+      ['30%', l(0.24), 0.25],
+      ['60%', l(0.32), 0.6],
+      ['85%', l(0.42), 0.92],
+      ['100%', l(0.28), 0.5],
+    ],
+    vignette: [
+      ['0%', mix(black, base, 0.18), 0],
+      ['68%', mix(black, base, 0.18), 0],
+      ['86%', mix(black, base, 0.14), 0.34],
+      ['96%', mix(black, base, 0.1), 0.72],
+      ['100%', mix(black, base, 0.06), 0.9],
+    ],
+    seam: d(0.68),
+    rim: d(0.55),
+  };
+}
 
 /**
  * Glossy orb in a 1024×1024 viewBox.
@@ -236,14 +235,14 @@ function buildIco(entries) {
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 
+let renderPage = null;
 async function render(svg, size) {
-  const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
+  if (!renderPage) renderPage = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
+  await renderPage.setViewportSize({ width: size, height: size });
   const html = `<html><body style="margin:0;background:transparent"><div style="width:${size}px;height:${size}px">${svg}</div></body></html>`;
-  await page.setContent(html);
-  await page.waitForTimeout(60);
-  const buf = await page.screenshot({ omitBackground: true, type: 'png', clip: { x: 0, y: 0, width: size, height: size } });
-  await page.close();
-  return buf;
+  await renderPage.setContent(html);
+  await renderPage.waitForTimeout(40);
+  return renderPage.screenshot({ omitBackground: true, type: 'png', clip: { x: 0, y: 0, width: size, height: size } });
 }
 
 // ---- App icon (ico + png) ----
@@ -264,17 +263,29 @@ if (existsSync(path.resolve('research'))) {
   writeFileSync(path.resolve('research/icon-preview.png'), await render(APP_SVG(), 1024));
 }
 
-// ---- Tray icons (light = bright orb for dark taskbar; dark = deeper orb for light taskbar) ----
+// ---- Tray icons: idle grey + accent-coloured active, for dark (`-light`) and light (`-dark`) taskbars ----
 const traySizes = [16, 20, 24, 32, 40, 48];
-for (const [name, palette] of [
-  ['tray-light', PALETTES.trayLight],
-  ['tray-dark', PALETTES.trayDark],
-]) {
-  const entries = [];
-  for (const s of traySizes) entries.push({ size: s, png: await render(traySvg(palette), s) });
-  writeFileSync(path.join(OUT, `${name}.ico`), buildIco(entries));
-  writeFileSync(path.join(OUT, `${name}.png`), entries.find((e) => e.size === 32).png);
+const trayPngs = {};
+for (const variant of ['light', 'dark']) {
+  const jobs = [
+    [`tray-idle-${variant}`, TRAY_IDLE[variant]],
+    ...Object.entries(TRAY_ACCENTS).map(([accent, cols]) => [`tray-${accent}-${variant}`, cols[variant]]),
+  ];
+  for (const [name, base] of jobs) {
+    const entries = [];
+    const svg = traySvg(trayPalette(base, variant));
+    for (const s of traySizes) entries.push({ size: s, png: await render(svg, s) });
+    writeFileSync(path.join(OUT, `${name}.ico`), buildIco(entries));
+    const png = entries.find((e) => e.size === 32).png;
+    writeFileSync(path.join(OUT, `${name}.png`), png);
+    trayPngs[name] = png;
+  }
 }
+// Legacy aliases kept for older references: green active.
+writeFileSync(path.join(OUT, 'tray-light.ico'), readFileSync(path.join(OUT, 'tray-green-light.ico')));
+writeFileSync(path.join(OUT, 'tray-dark.ico'), readFileSync(path.join(OUT, 'tray-green-dark.ico')));
+writeFileSync(path.join(OUT, 'tray-light.png'), trayPngs['tray-green-light']);
+writeFileSync(path.join(OUT, 'tray-dark.png'), trayPngs['tray-green-dark']);
 
 // ---- Android launcher icons ----
 if (existsSync(path.dirname(ANDROID_RES))) {

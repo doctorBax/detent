@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { PingState, ServerProfile, TunnelPhase, TunnelSnapshot } from '@shared/types';
+import type { AccentColor, PingState, ServerProfile, TunnelPhase, TunnelSnapshot } from '@shared/types';
 import { Icon } from './Icon';
+import { OrbLabelCanvas, OrbSphere, type OrbLabel } from './Orb';
 import { FlagTile, Spinner } from './ui';
 import { useI18n } from '../i18n';
 import { classNames, formatPing, formatTimer, pingTone, splitServerTitle, stripFlag } from '../lib/format';
@@ -67,77 +68,48 @@ function isBusy(phase: TunnelPhase): boolean {
   return phase === 'connecting' || phase === 'switching' || phase === 'reconnecting' || phase === 'disconnecting';
 }
 
-/** Classic round control (Happ-like). Carries the timer inside when connected. */
-export function RoundControl({ tunnel, onToggle }: { tunnel: TunnelSnapshot; onToggle: () => void }) {
+/**
+ * Classic round control (top placement): a glossy orb matching the app icon.
+ * The active orb follows the accent palette; the idle orb is dark grey and keeps its highlights.
+ * The timer / power / wifi glyph is flat and wrapped over the sphere surface.
+ */
+export function RoundControl({ tunnel, onToggle, accent }: { tunnel: TunnelSnapshot; onToggle: () => void; accent: AccentColor }) {
   const { t } = useI18n();
   const elapsed = useSessionElapsed(tunnel);
   const tone = phaseTone(tunnel.phase);
   const busy = isBusy(tunnel.phase);
   const label = phaseLabel(t, tunnel);
   const showTimer = tunnel.phase === 'connected' || tunnel.phase === 'degraded' || tunnel.phase === 'switching';
-  const pausedElapsed = tunnel.phase === 'waiting-network' ? tunnel.sessionBaseMs : 0;
+
+  const idleLabel: OrbLabel = tunnel.phase === 'waiting-network' ? { kind: 'wifiOff' } : { kind: 'power' };
+  const timerLabel: OrbLabel = { kind: 'timer', text: formatTimer(showTimer ? elapsed : 0) };
 
   return (
     <button
       type="button"
       className="round-ctl"
       data-tone={tone}
+      data-orb={showTimer ? 'active' : 'idle'}
+      data-accent={accent}
       onClick={onToggle}
       aria-label={`${label.text}. ${label.sub ?? ''}`}
       aria-live="polite"
     >
-      <span className={classNames('round-ctl__ring')} aria-hidden="true">
-        <svg viewBox="0 0 154 154" fill="none">
-          {/* Hairline ring. No marker on it in idle/connected states — only the spinning arc
-              while the engine is busy, and a warn-coloured ring when the link is degraded. */}
-          <circle
-            cx="77"
-            cy="77"
-            r="76"
-            stroke={tunnel.phase === 'degraded' ? 'var(--warn)' : 'currentColor'}
-            strokeOpacity={tunnel.phase === 'degraded' ? 0.85 : 0.14}
-            strokeWidth={tunnel.phase === 'degraded' ? 1.8 : 1.4}
-          />
-          {busy && (
+      {/* Both layers stay mounted: switching state cross-fades grey ↔ accent and icon ↔ timer. */}
+      <OrbSphere accent={accent} active={false} />
+      <OrbSphere accent={accent} active />
+      <OrbLabelCanvas label={idleLabel} layer="idle" />
+      <OrbLabelCanvas label={timerLabel} layer="active" />
+      {showTimer && <span className="round-ctl__timer sr-only">{formatTimer(elapsed)}</span>}
+      {busy && (
+        <span className="round-ctl__ring" aria-hidden="true">
+          <svg viewBox="0 0 154 154" fill="none">
             <g className={classNames('round-ctl__orbit', 'round-ctl__orbit--spinning')} style={{ transformOrigin: '77px 77px' }}>
-              <path d="M 77 3 A 74 74 0 0 1 141 41" stroke="currentColor" strokeOpacity="0.75" strokeWidth="2" strokeLinecap="round" />
+              <path d="M 77 3 A 74 74 0 0 1 141 41" stroke="currentColor" strokeOpacity="0.8" strokeWidth="2" strokeLinecap="round" />
             </g>
-          )}
-        </svg>
-      </span>
-      <span className="round-ctl__content">
-        {tunnel.phase === 'disconnected' && <Icon name="power" size={36} stroke={1.7} />}
-        {tunnel.phase === 'failed' && <Icon name="power" size={34} stroke={1.7} />}
-        {tunnel.phase === 'disconnecting' && <Spinner />}
-        {tunnel.phase === 'connecting' && (
-          <>
-            <Icon name="power" size={30} stroke={1.7} style={{ opacity: 0.55 }} />
-            {tunnel.targetServerName && <span className="round-ctl__sub">{stripFlag(tunnel.targetServerName)}</span>}
-          </>
-        )}
-        {tunnel.phase === 'reconnecting' && <Spinner />}
-        {tunnel.phase === 'waiting-network' && (
-          <>
-            <Icon name="wifi-off" size={30} stroke={1.7} />
-            {pausedElapsed > 0 && <span className="round-ctl__sub t-num">{formatTimer(pausedElapsed)}</span>}
-          </>
-        )}
-        {(showTimer || tunnel.phase === 'reconnecting') && (
-          <>
-            {tunnel.phase === 'reconnecting' ? (
-              <span className="round-ctl__sub">{t('phase.reconnecting')}</span>
-            ) : (
-              <>
-                <span className="round-ctl__timer">{formatTimer(elapsed)}</span>
-                {tunnel.phase === 'switching' && tunnel.targetServerName && (
-                  <span className="round-ctl__sub">{stripFlag(tunnel.targetServerName)}</span>
-                )}
-                {tunnel.phase === 'degraded' && <span className="round-ctl__sub">{t('home.degradedHint')}</span>}
-              </>
-            )}
-          </>
-        )}
-      </span>
+          </svg>
+        </span>
+      )}
     </button>
   );
 }

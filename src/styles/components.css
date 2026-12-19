@@ -277,83 +277,95 @@ button.chip:active {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 
-/* ---------- Round control (classic placement) ---------- */
+/* ---------- Round control (top placement): glossy orb ---------- */
 
 .round-ctl {
   position: relative;
-  width: 136px;
-  height: 136px;
+  width: 170px;
+  height: 170px;
   border-radius: 50%;
+  padding: 0;
+  border: 0;
+  background: transparent;
   display: grid;
   place-items: center;
-  background: var(--control-idle-bg);
-  color: var(--control-idle-fg);
-  transition:
-    background-color var(--dur-3) var(--ease),
-    color var(--dur-3) var(--ease),
-    transform var(--dur-1) var(--ease);
   flex: none;
-}
-.round-ctl:hover {
-  background: var(--control-idle-bg-press);
+  transition: transform var(--dur-1) var(--ease);
 }
 .round-ctl:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
-.round-ctl[data-tone='connected'] {
-  background: var(--invert-bg);
-  color: var(--invert-fg);
+.round-ctl__orb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition:
+    filter var(--dur-2) var(--ease),
+    opacity 420ms var(--ease);
 }
-.round-ctl[data-tone='connected']:hover {
-  background: var(--invert-bg);
-  filter: brightness(0.95);
+.round-ctl__orb--idle {
+  opacity: 1;
 }
-.round-ctl[data-tone='warn'] {
-  box-shadow: inset 0 0 0 2px var(--warn);
+.round-ctl__orb--active {
+  opacity: 0;
 }
-.round-ctl[data-tone='danger'] {
-  box-shadow: inset 0 0 0 2px var(--danger);
+.round-ctl[data-orb='active'] .round-ctl__orb--idle {
+  opacity: 0;
 }
-.round-ctl[data-tone='muted'] {
-  background: var(--surface-1);
-  color: var(--text-2);
+.round-ctl[data-orb='active'] .round-ctl__orb--active {
+  opacity: 1;
 }
-
-.round-ctl__content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
+.round-ctl:hover .round-ctl__orb {
+  filter: brightness(1.05);
+}
+.round-ctl:active .round-ctl__orb {
+  filter: brightness(0.97);
+}
+.round-ctl__overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 1;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease);
 }
-.round-ctl__timer {
-  font-size: 25px;
-  line-height: 28px;
-  font-weight: 580;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
-  white-space: nowrap;
+/* Fade-through: the idle glyph leaves first, then the timer fades in on connect (and vice versa). */
+.round-ctl__overlay--idle {
+  opacity: 1;
+  transition: opacity 340ms var(--ease) 70ms;
 }
-.round-ctl__sub {
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  opacity: 0.62;
-  max-width: 96px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
+.round-ctl[data-orb='active'] .round-ctl__overlay--idle {
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+.round-ctl__overlay--active {
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+.round-ctl[data-orb='active'] .round-ctl__overlay--active {
+  opacity: 1;
+  transition: opacity 340ms var(--ease) 70ms;
 }
 
-/* The detent ring + notch */
+/* Thin orbiting arc while the engine is busy (no permanent ring around the orb). */
 .round-ctl__ring {
   position: absolute;
   inset: -9px;
   pointer-events: none;
+  color: var(--live);
+  z-index: 2;
+  animation: orb-ring-in 220ms var(--ease) both;
+}
+@keyframes orb-ring-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .round-ctl__ring svg {
   width: 100%;
