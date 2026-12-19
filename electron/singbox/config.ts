@@ -205,15 +205,14 @@ export function routePlan(
       });
     }
   }
-  if (mode === 'rules' && (active('quic') || showDisabled)) {
+  if (mode === 'smart' || (mode === 'rules' && (active('quic') || showDisabled))) {
     rules.push({
       id: 'quic',
       title: 'QUIC (UDP/443)',
       detail: 'udp · порт 443',
       target: 'block',
       kind: 'rule',
-      toggleKey: 'quic',
-      enabled: toggles.quic,
+      ...(configurable ? { toggleKey: 'quic', enabled: toggles.quic } : {}),
     });
   }
 
@@ -328,7 +327,9 @@ function buildRouteRules(
       if (active('ads')) rules.push({ rule_set: ['geosite-ads'], action: 'reject', method: 'default' });
     }
   }
-  if (mode === 'rules' && active('quic')) {
+  // Smart is a fixed preset: QUIC (UDP/443) is always rejected there so browsers immediately fall
+  // back to TCP; HTTP/3 over the tunnel is what produced "connection closed" / ERR_QUIC_PROTOCOL_ERROR.
+  if (mode === 'smart' || (mode === 'rules' && active('quic'))) {
     rules.push({ network: 'udp', port: 443, action: 'reject', method: 'default' });
   }
   let finalDirect = false;

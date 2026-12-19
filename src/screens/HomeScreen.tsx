@@ -212,7 +212,7 @@ export function HomeScreen() {
               {notice}
             </div>
             <div className="home__capsule">
-              <CapsuleControl tunnel={tunnel} onToggle={onToggle} />
+              <CapsuleControl tunnel={tunnel} onToggle={onToggle} accent={settings.accentColor} />
             </div>
             {stateSub &&
               tunnel.phase !== 'connected' &&

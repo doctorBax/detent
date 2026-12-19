@@ -10,6 +10,7 @@ import {
   type UpdateInfo,
 } from '@shared/types';
 import { Icon } from '../components/Icon';
+import { OrbLabelCanvas, OrbSphere, type OrbLabel } from '../components/Orb';
 import { routingModeLabel } from '../components/RoutingModeMenu';
 import { Segmented, Switch } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -387,7 +388,12 @@ export function SettingsAbout() {
   const appInfo = useStore((s) => s.appInfo);
   const tunnel = useStore((s) => s.tunnel);
   const updateInfo = useStore((s) => s.updateInfo);
+  const settings = useStore((s) => s.settings);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  // Purely decorative demo of the connect orb: starts on, toggles locally, affects nothing else.
+  const [orbOn, setOrbOn] = useState(true);
+  const idleFace: OrbLabel = { kind: 'text', text: ':\\', size: 380 };
+  const activeFace: OrbLabel = { kind: 'text', text: ':D', size: 380 };
 
   const installUpdate = async (info: UpdateInfo) => {
     if (!info.assetUrl) {
@@ -426,6 +432,22 @@ export function SettingsAbout() {
 
   return (
     <SectionPush title={t('settings.sectionAbout')} back={t('settings.title')} onBack={() => store.push(null)}>
+      <div className="about-orb-wrap">
+        <button
+          type="button"
+          className="about-orb"
+          data-orb={orbOn ? 'active' : 'idle'}
+          data-accent={settings.accentColor}
+          aria-pressed={orbOn}
+          aria-label={orbOn ? 'Detent :D' : 'Detent :\\'}
+          onClick={() => setOrbOn((v) => !v)}
+        >
+          <OrbSphere accent={settings.accentColor} active={false} />
+          <OrbSphere accent={settings.accentColor} active />
+          <OrbLabelCanvas label={idleFace} layer="idle" />
+          <OrbLabelCanvas label={activeFace} layer="active" />
+        </button>
+      </div>
       <div className="group">
         <div className="row-tap">
           <div className="row-tap__label">{t('settings.version')}</div>

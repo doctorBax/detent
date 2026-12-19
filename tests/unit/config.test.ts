@@ -206,8 +206,10 @@ describe('buildConfig', () => {
       const r = check(built.config);
       expect(r.out, `${routingMode}: ${r.out}`).toBe('');
       const cfg = built.config as any;
-      if (routingMode === 'rules') {
+      if (routingMode === 'smart' || routingMode === 'rules') {
         expect(cfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443 && x.action === 'reject')).toBe(true);
+      } else {
+        expect(cfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443)).toBe(false);
       }
       expect(built.ruleViews.rules.length).toBeGreaterThanOrEqual(3);
       expect(built.ruleViews.rules[built.ruleViews.rules.length - 1].kind).toBe('final');
@@ -293,6 +295,9 @@ describe('buildConfig', () => {
     const smartCfg = smartOff.config as any;
     expect(smartCfg.route.rule_set.map((rs: any) => rs.tag)).toEqual(['geosite-ru', 'geoip-ru', 'geosite-ads']);
     expect(smartCfg.route.rules.some((x: any) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads') && x.action === 'reject')).toBe(true);
+    // Smart preset always blocks QUIC so browsers fall back to TCP, even if stale toggles say otherwise.
+    expect(smartCfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443 && x.action === 'reject')).toBe(true);
+    expect(smartOff.ruleViews.rules.some((r) => r.id === 'quic' && r.target === 'block')).toBe(true);
     expect(smartOff.ruleViews.rules.some((r) => r.toggleKey)).toBe(false);
     expect(smartOff.ruleViews.ruleSets).toHaveLength(3);
   });

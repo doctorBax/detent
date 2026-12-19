@@ -37,7 +37,7 @@ final class LibboxInit {
         o.setDebug(false);
         o.setCrashReportSource("Detent");
         o.setAppVersion("1");
-        o.setAppMarketingVersion("0.1.2");
+        o.setAppMarketingVersion("0.1.3");
         o.setOomKillerEnabled(false);
         o.setOomKillerDisabled(true);
         o.setOomMemoryLimit(0);

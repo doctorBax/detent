@@ -222,12 +222,13 @@ const ACTIVE: Record<AccentColor, OrbPalette> = {
       ['85%', '#c9497d', 0.92],
       ['100%', '#ad3b6c', 0.5],
     ],
+    // Softer rose vignette: the near-black default washed the pink into a muddy maroon rim.
     vignette: [
-      ['0%', '#1c000c', 0],
-      ['68%', '#1c000c', 0],
-      ['86%', '#1a000b', 0.34],
-      ['96%', '#170009', 0.72],
-      ['100%', '#110006', 0.9],
+      ['0%', '#3a0a24', 0],
+      ['68%', '#3a0a24', 0],
+      ['86%', '#34081f', 0.14],
+      ['96%', '#2c061a', 0.34],
+      ['100%', '#240414', 0.52],
     ],
     seam: '#67163b',
     rim: '#8a204d',
@@ -380,6 +381,7 @@ export function OrbSphere({ accent, active }: { accent: AccentColor; active: boo
 
 export type OrbLabel =
   | { kind: 'timer'; text: string }
+  | { kind: 'text'; text: string; size?: number }
   | { kind: 'power'; opacity?: number }
   | { kind: 'wifiOff'; opacity?: number };
 
@@ -415,15 +417,32 @@ function paintOrbLabel(canvas: HTMLCanvasElement, label: OrbLabel): void {
   let bulge: number;
   tc.fillStyle = '#ffffff';
   tc.strokeStyle = '#ffffff';
-  if (label.kind === 'timer') {
+  if (label.kind === 'timer' || label.kind === 'text') {
     bulge = 0.65;
+    const explicit = label.kind === 'text' ? label.size : undefined;
     tc.save();
-    tc.translate(TC, TC + 4);
+    tc.translate(TC, TC + (label.kind === 'timer' ? 4 : explicit ? 10 : 3));
     tc.scale(1, 1.08);
-    tc.font = '680 128px "Golos Text", sans-serif';
     tc.textAlign = 'center';
     tc.textBaseline = 'middle';
-    tc.fillText(label.text, 0, 0);
+    if (label.kind === 'timer') {
+      tc.font = '680 128px "Golos Text", sans-serif';
+      tc.fillText(label.text, 0, 0);
+    } else if (explicit) {
+      // Large glyphs like the app icon's «:D» / idle «:\» use the icon's own proportion.
+      tc.font = `680 ${explicit}px "Golos Text", sans-serif`;
+      tc.fillText(label.text, 0, 0);
+    } else {
+      // Button caption ("Disconnect", "Подключить", phase labels): same flat white wrapped type,
+      // auto-fitted so a long word never spills past the sphere's rim.
+      const base = 128;
+      tc.font = `680 ${base}px "Golos Text", sans-serif`;
+      const w = tc.measureText(label.text).width;
+      const maxW = 470;
+      const size = w > maxW ? (base * maxW) / w : base;
+      if (size !== base) tc.font = `680 ${size}px "Golos Text", sans-serif`;
+      tc.fillText(label.text, 0, 0);
+    }
     tc.restore();
   } else {
     tc.globalAlpha = label.opacity ?? 1;
@@ -485,15 +504,21 @@ function paintOrbLabel(canvas: HTMLCanvasElement, label: OrbLabel): void {
 /** Flat white label/icon wrapped over the orb surface. */
 export function OrbLabelCanvas({ label, layer }: { label: OrbLabel; layer: 'idle' | 'active' }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const opacity = label.kind === 'timer' ? 1 : label.opacity ?? 1;
-  const key = label.kind === 'timer' ? `timer:${label.text}` : `${label.kind}:${opacity}`;
+  const opacity = label.kind === 'timer' || label.kind === 'text' ? 1 : label.opacity ?? 1;
+  const key =
+    label.kind === 'timer'
+      ? `timer:${label.text}`
+      : label.kind === 'text'
+        ? `text:${label.size ?? 0}:${label.text}`
+        : `${label.kind}:${opacity}`;
 
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
-      if (label.kind === 'timer') {
+      if (label.kind === 'timer' || label.kind === 'text') {
         try {
-          await document.fonts.load('680 128px "Golos Text"');
+          const px = label.kind === 'text' ? label.size ?? 128 : 128;
+          await document.fonts.load(`680 ${px}px "Golos Text"`);
         } catch {
           /* fall back to the next available sans */
         }

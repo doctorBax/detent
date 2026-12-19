@@ -1,7 +1,7 @@
 {
   "name": "detent",
   "productName": "Detent",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Detent — a calm, precise VPN client for sing-box",
   "private": true,
   "main": "dist/main/index.cjs",

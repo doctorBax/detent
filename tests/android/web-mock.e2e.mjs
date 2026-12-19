@@ -87,7 +87,7 @@ const MOCK_INIT = `
     httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false,
     connections: ${JSON.stringify(INIT_CONNS)}, downloadTotal: 1073741824, uploadTotal: 52428800,
     themes: [], openUrls: [], exited: false,
-    info: { version: '0.1.2', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
+    info: { version: '0.1.3', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
   };
   window.__test = test;
   window.__detentTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120, networkCooldownMs: 700 };
@@ -224,7 +224,7 @@ try {
   await step('3. subscription headers/HWID, rows, quota, probe keep-alive config/targets', async () => {
     const call = await page.evaluate(() => window.__test.httpCalls.find((c) => c.kind === 'sub'));
     assert(call.url === 'https://sub.example/sub', `normalized url: ${call.url}`);
-    assert(/^Detent\/0\.1\.2/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
+    assert(/^Detent\/0\.1\.3/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
     assert(typeof call.headers['x-hwid'] === 'string' && call.headers['x-hwid'].length === 16, 'hwid header sent');
     assert((await txt('.sub-head__name')) === 'Моя подписка', 'title from profile-title base64');
     const meta = await txt('.sub-head__usage-text');
@@ -522,9 +522,9 @@ try {
     await page.locator('.row-tap').filter({ hasText: 'Активные правила' }).click();
     await waitTitle('Активные правила');
     assert((await txt('.push__title')) === 'Активные правила', 'rules screen');
-    assert((await page.locator('.rule-row:not(.rule-row--plain)').count()) === 6, 'six routing rules (smart)');
+    assert((await page.locator('.rule-row:not(.rule-row--plain)').count()) === 7, 'seven routing rules (smart)');
     const ruleTitles = (await page.locator('.rule-row:not(.rule-row--plain) .rule-row__title').allInnerTexts()).map((x) => x.trim());
-    assert(ruleTitles.join('|') === 'Локальные сети|Локальные имена|Российские домены|Российские IP|Реклама и трекеры|Всё остальное', 'rule titles: ' + ruleTitles.join('|'));
+    assert(ruleTitles.join('|') === 'Локальные сети|Локальные имена|Российские домены|Российские IP|Реклама и трекеры|QUIC (UDP/443)|Всё остальное', 'rule titles: ' + ruleTitles.join('|'));
     assert(!(await page.locator('.rules-wrap').innerText()).toLowerCase().includes('приложения'), 'per-app rules section hidden on Android');
     // routing mode is switchable from the mode card: smart → all traffic → smart (via Settings row)
     assert((await page.locator('.rules-mode__value').innerText()).trim() === 'Умный', 'current routing mode is smart');
@@ -687,6 +687,7 @@ try {
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'reconnected (smart)');
     const cfgSmartLive = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
     assert(Array.isArray(cfgSmartLive.route.rule_set) && cfgSmartLive.route.rule_set.length === 3, 'smart config restored with rule sets');
+    assert(cfgSmartLive.route.rules.some((x) => x.network === 'udp' && x.port === 443 && x.action === 'reject'), 'smart config blocks QUIC (UDP/443)');
     // per-rule switches in rules mode reload the running tunnel config too
     await tab(2).click();
     await page.waitForSelector('.settings__title');
