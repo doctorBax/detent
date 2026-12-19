@@ -42,7 +42,6 @@ function TitleBar() {
   return (
     <div className="titlebar">
       <div className="titlebar__brand">
-        <DetentMark size={14} className="titlebar__mark" />
         <span>detent</span>
       </div>
       <div className="titlebar__center">

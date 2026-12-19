@@ -238,8 +238,11 @@ export function createAndroidBridge(): DetentBridge {
   const HEALTH_RETRY_MS = hookNum('healthRetryMs', 2500);
   const FAILOVER_COOLDOWN_MS = hookNum('failoverCooldownMs', 45000);
   const TRAFFIC_POLL_MS = hookNum('trafficPollMs', 1000);
+  // Starting/reloading the tun makes Android reshuffle its networks; a "network changed" event
+  // right after our own vpnStart must not trigger another reconnect (infinite loop).
+  const NETWORK_RECONNECT_COOLDOWN_MS = hookNum('networkCooldownMs', 5000);
 
-  let info: NativeInfo = { version: '0.1.1', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
+  let info: NativeInfo = { version: '0.1.2', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
 
   // ------------------------------------------------------------------ persisted data
 
@@ -422,6 +425,8 @@ export function createAndroidBridge(): DetentBridge {
   // auto-reconnect after unexpected drops / network switches
   let reconnectTimer: number | null = null;
   let reconnectAttempts = 0;
+  let lastVpnStartAt = 0;
+  let lastNativeConnectedAt = 0;
 
   function clearReconnectTimer(): void {
     if (reconnectTimer != null) {
@@ -939,6 +944,7 @@ export function createAndroidBridge(): DetentBridge {
     emitPing();
     try {
       if (!Native) throw new Error('no native bridge');
+      lastVpnStartAt = Date.now();
       Native.vpnStart('v' + ++reqSeq, buildTunnelConfig(target.id, clashPort, secret), clashPort, settings.killSwitch);
     } catch (e) {
       handleVpnFailed(e instanceof Error ? e.message : String(e));
@@ -1091,6 +1097,7 @@ export function createAndroidBridge(): DetentBridge {
 
   function onNativeConnected(p: { since?: number }): void {
     vpnState = 'connected';
+    lastNativeConnectedAt = Date.now();
     clearReconnectTimer();
     reconnectAttempts = 0;
     const prevPhase = phase;
@@ -1565,7 +1572,16 @@ export function createAndroidBridge(): DetentBridge {
         onOnline();
         return;
       }
-      if (changed && settings.autoReconnect && desired && isActive() && phase !== 'disconnecting' && phase !== 'waiting-network') {
+      // Only an established tunnel reacts to an underlying network switch. While connecting /
+      // switching / reconnecting the tunnel is already being (re)built, and events that arrive
+      // right after our own vpnStart/vpn connected are caused by the tun itself — reconnecting on
+      // those restarts the VPN again and loops forever.
+      if (changed && settings.autoReconnect && desired && (phase === 'connected' || phase === 'degraded')) {
+        const settleLeft = NETWORK_RECONNECT_COOLDOWN_MS - (Date.now() - Math.max(lastVpnStartAt, lastNativeConnectedAt));
+        if (settleLeft > 0) {
+          logApp('info', 'network changed — ignored (tunnel just settled)');
+          return;
+        }
         logApp('info', 'network changed — reconnecting');
         connect(selectedServer()?.id, { switchReason: 'reconnect' });
       }
@@ -1633,7 +1649,7 @@ export function createAndroidBridge(): DetentBridge {
 
   function appInfo(): AppInfo {
     return {
-      version: info.version || '0.1.1',
+      version: info.version || '0.1.2',
       coreVersion: info.coreVersion || null,
       platform: 'android',
       dataDir: info.filesDir || '',
@@ -1698,7 +1714,7 @@ export function createAndroidBridge(): DetentBridge {
   }
 
   async function checkUpdateCmd(): Promise<CommandResult> {
-    const current = info.version || '0.1.1';
+    const current = info.version || '0.1.2';
     const base: UpdateInfo = {
       current,
       latest: current,

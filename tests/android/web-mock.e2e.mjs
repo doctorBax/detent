@@ -87,10 +87,10 @@ const MOCK_INIT = `
     httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false,
     connections: ${JSON.stringify(INIT_CONNS)}, downloadTotal: 1073741824, uploadTotal: 52428800,
     themes: [], openUrls: [], exited: false,
-    info: { version: '0.1.1', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
+    info: { version: '0.1.2', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
   };
   window.__test = test;
-  window.__detentTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120 };
+  window.__detentTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120, networkCooldownMs: 700 };
   const emit = (type, obj) => setTimeout(() => window.__detentFromNative && window.__detentFromNative(type, JSON.stringify(obj)), 15);
   window.__mockEmit = emit;
   window.DetentNative = {
@@ -163,6 +163,7 @@ const openSection = async (label) => {
   await page.waitForSelector('.push__title');
 };
 const routingOption = (i) => page.locator('.row-tap[role="radio"]').nth(i);
+const waitTitle = (text, timeout = 5000) => waitFor(async () => (await txt('.push__title')) === text, 'title ' + text, timeout);
 async function waitFor(fn, label, timeout = 5000) {
   const t0 = Date.now();
   for (;;) {
@@ -181,19 +182,17 @@ try {
   await page.goto(URL_BASE);
   await page.waitForSelector('.home__inner--empty');
 
-  await step('1. Android runs the desktop UI: empty Home, titlebar brand mark (green orb), 3 tabs', async () => {
+  await step('1. Android runs the desktop UI: empty Home, dry titlebar wordmark, 3 tabs', async () => {
     assert((await txt('.empty__title')) === 'Нет серверов', 'empty title');
     const tabs = await page.locator('.tabbar__item').allInnerTexts();
     assert(tabs.map((s) => s.trim()).join('|') === 'Главная|Статистика|Настройки', `tabs: ${tabs.join('|')}`);
     assert((await page.locator('.titlebar__brand').innerText()).trim() === 'detent', 'titlebar brand');
-    const markHtml = await page.locator('.titlebar__mark').innerHTML();
-    assert(markHtml.includes('orb-shade-') && (await page.locator('.titlebar__mark g circle').count()) >= 2, 'orb mark rendered');
-    const markFill = await page.locator('.titlebar__mark g circle').first().getAttribute('fill');
-    assert(markFill === 'currentColor', `orb base uses currentColor: ${markFill}`);
-    const markColor = await page.evaluate(() => getComputedStyle(document.querySelector('.titlebar__mark')).color);
-    assert(markColor === 'rgb(48, 209, 88)', `orb mark follows default green accent: ${markColor}`);
+    assert((await page.locator('.titlebar__brand svg').count()) === 0 && (await page.locator('.titlebar__mark').count()) === 0, 'titlebar is dry text without the micro orb icon');
+    assert((await page.locator('.titlebar__brand').evaluate((el) => getComputedStyle(el).color)) === 'rgba(235, 235, 245, 0.62)', 'titlebar brand text colour');
     assert((await page.evaluate(() => window.__detentPlatform)) === 'android', 'platform marker set');
     assert((await page.locator('.titlebar__auto').count()) === 1, 'failover auto chip on titlebar');
+    assert(await page.evaluate(() => document.documentElement.classList.contains('vt-supported')), 'View Transitions navigation active');
+    assert((await page.locator('.tabbar__pill').count()) === 1, 'single sliding tab indicator');
   });
 
   await step('2. add subscription through the desktop sheet: HTTP refused, advanced switches, Detent headers + HWID', async () => {
@@ -202,9 +201,12 @@ try {
     // Same sheet as desktop minus the desktop-only "File" tab.
     const sheetTabs = (await page.locator('.sheet .segmented__item').allInnerTexts()).map((s) => s.trim());
     assert(sheetTabs.join('|') === 'Подписка|Ссылки|Вручную', `sheet tabs: ${sheetTabs.join('|')}`);
+    assert((await page.locator('.scrim').evaluate((el) => el.tagName)) === 'BUTTON', 'sheet scrim is a real button');
+    assert(await page.evaluate(() => !!document.activeElement?.closest('.sheet')), 'focus moves into the sheet');
     await page.fill('#sub-url', 'http://sub.example/sub');
     await page.locator('.sheet .btn--primary').click();
     await waitFor(async () => (await txt('.toast')).includes('Ссылка без TLS запрещена'), 'http blocked toast');
+    assert((await page.locator('.toast').evaluate((el) => el.tagName)) === 'BUTTON', 'toast is a button, not a clickable div');
     assert((await page.locator('.sheet').count()) === 1, 'sheet stays open after validation error');
     assert((await page.evaluate(() => window.__test.httpCalls.filter((c) => c.kind === 'sub').length)) === 0, 'no request made');
     await page.fill('#sub-url', 'sub.example/sub');
@@ -222,7 +224,7 @@ try {
   await step('3. subscription headers/HWID, rows, quota, probe keep-alive config/targets', async () => {
     const call = await page.evaluate(() => window.__test.httpCalls.find((c) => c.kind === 'sub'));
     assert(call.url === 'https://sub.example/sub', `normalized url: ${call.url}`);
-    assert(/^Detent\/0\.1\.1/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
+    assert(/^Detent\/0\.1\.2/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
     assert(typeof call.headers['x-hwid'] === 'string' && call.headers['x-hwid'].length === 16, 'hwid header sent');
     assert((await txt('.sub-head__name')) === 'Моя подписка', 'title from profile-title base64');
     const meta = await txt('.sub-head__usage-text');
@@ -261,6 +263,7 @@ try {
     assert((await txt('.ping-readout__num')) === '40', 'ping readout uses row ping');
     const caption = await txt('.ping-readout__caption');
     assert(caption.includes('пинг') && !/\b40\b/.test(caption) && !caption.includes('мс'), `caption never repeats the ms value: ${caption}`);
+    assert(!caption.includes('·'), `ping caption has no template punctuation: ${caption}`);
     assert((await txt('.home__state-text')) === 'Отключено', 'disconnected label');
     assert((await page.locator('.round-ctl').getAttribute('data-orb')) === 'idle', 'idle orb when disconnected');
     assert((await page.evaluate(() => document.querySelector('.round-ctl__orb--idle stop')?.getAttribute('stop-color'))) === '#55565d', 'idle orb is grey');
@@ -301,7 +304,7 @@ try {
 
   await step('5. change server from Home card: pick in list → tunnel reloads with new default and returns Home; disconnect does not jump', async () => {
     await click('.server-card');
-    await page.waitForSelector('.push__title');
+    await waitTitle('Серверы');
     assert((await txt('.push__title')) === 'Серверы', 'card opens Servers');
     assert((await txt('.srv-row--sel .srv-row__name')) === 'Тест-Один', 'current server highlighted');
     await page.locator('.srv-row').nth(1).click();
@@ -397,6 +400,8 @@ try {
     assert(!rootBody.includes('Системный прокси') && !rootBody.includes('Запускать при входе') && !rootBody.includes('Сворачивать в трей') && !rootBody.includes('Приложение'), 'desktop-only sections/rows hidden on Android');
     assert((await page.locator('.settings .row-tap').count()) === 5, 'five settings sections on Android (no Application)');
     assert((await page.locator('.settings .row-tap .switch').count()) === 0, 'root settings has no switches');
+    const foot = (await page.locator('.settings__footer span').allInnerTexts()).map((s) => s.trim());
+    assert(foot.join('|') === 'Detent|sing-box|MIT' && !(await txt('.settings__footer')).includes('·'), 'footer is plain text without middots');
     // Connection section: kill switch, auto-reconnect, failover, inspector
     await openSection('Подключение');
     assert((await txt('.push__title')) === 'Подключение', 'connection section open');
@@ -434,8 +439,7 @@ try {
     await page.locator('.accent-swatch[data-swatch="blue"]').click();
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'blue', 'accent blue applied');
     assert((await invBg()) === '#3f9eff', `invert-bg blue: ${await invBg()}`);
-    const markBlue = await page.evaluate(() => getComputedStyle(document.querySelector('.titlebar__mark')).color);
-    assert(markBlue === 'rgb(63, 158, 255)', `titlebar orb mark follows blue accent: ${markBlue}`);
+    assert((await page.locator('.titlebar__mark').count()) === 0, 'titlebar stays dry text when accent changes');
     await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.accentColor)) === 'blue', 'accentColor blue persisted');
     await page.locator('.accent-swatch[data-swatch="mono"]').click();
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'mono', 'accent mono applied');
@@ -516,7 +520,7 @@ try {
     // rules screen (Settings → Routing → Active rules)
     await openSection('Маршрутизация');
     await page.locator('.row-tap').filter({ hasText: 'Активные правила' }).click();
-    await page.waitForSelector('.push__title');
+    await waitTitle('Активные правила');
     assert((await txt('.push__title')) === 'Активные правила', 'rules screen');
     assert((await page.locator('.rule-row:not(.rule-row--plain)').count()) === 6, 'six routing rules (smart)');
     const ruleTitles = (await page.locator('.rule-row:not(.rule-row--plain) .rule-row__title').allInnerTexts()).map((x) => x.trim());
@@ -540,7 +544,7 @@ try {
     assert(!(await page.locator('.rules-wrap').innerText()).includes('Наборы правил'), 'no rule sets in all-traffic mode');
     assert((await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.routingMode)) === 'all', 'routingMode=all persisted');
     await click('.push__back');
-    await page.waitForSelector('.push__title');
+    await waitTitle('Маршрутизация');
     assert((await txt('.push__title')) === 'Маршрутизация', 'back from rules → routing section');
     assert((await routingOption(1).getAttribute('aria-checked')) === 'true', 'routing section reflects Весь трафик');
     assert((await routingOption(1).locator('.row-tap__check').count()) === 1, 'check mark on active mode');
@@ -573,7 +577,7 @@ try {
     await waitFor(async () => (await page.locator('.rules-mode__value').innerText()).trim() === 'Умный', 'mode back to Умный');
     await waitFor(async () => (await page.locator('.rule-row .switch').count()) === 0, 'smart has no rule switches');
     await click('.push__back');
-    await page.waitForSelector('.push__title');
+    await waitTitle('Маршрутизация');
     assert((await txt('.push__title')) === 'Маршрутизация', 'back from rules → routing section again');
     assert((await routingOption(0).getAttribute('aria-checked')) === 'true', 'routing section back on Умный');
     await back();
@@ -586,7 +590,7 @@ try {
     await page.waitForSelector('.push__title');
     await waitFor(async () => (await page.locator('.log-line').count()) >= 2, 'log lines from bridge');
     await click('.push__back');
-    await page.waitForSelector('.push__title');
+    await waitTitle('Данные и диагностика');
     assert((await txt('.push__title')) === 'Данные и диагностика', 'back from logs → data section');
     await back();
     await page.waitForSelector('.settings__title');
@@ -705,7 +709,7 @@ try {
     await page.locator('.rule-row').filter({ hasText: 'QUIC (UDP/443)' }).locator('.switch').click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 5, 'vpnStart on rule toggle back');
     await click('.push__back');
-    await page.waitForSelector('.push__title');
+    await waitTitle('Маршрутизация');
     assert((await txt('.push__title')) === 'Маршрутизация', 'back from rules → routing section');
     await routingOption(0).click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 6, 'vpnStart on switching back to smart');
@@ -714,11 +718,25 @@ try {
     await page.waitForSelector('.settings__title');
     await tab(0).click();
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'reconnected (smart after rules test)');
-    // auto-reconnect after a network switch while connected
+    // auto-reconnect after a real network switch while connected (only once the tunnel settled)
     const startsNet = await page.evaluate(() => window.__test.vpnStarts.length);
+    await sleep(800); // > networkCooldownMs
     await page.evaluate(() => window.__detentFromNative('network', JSON.stringify({ online: true, changed: true })));
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsNet + 1, 'vpnStart on network change');
+    // Regression: Android reports network changes when our own tun becomes the default network.
+    // Those events during a reconnect and right after connect must NOT restart the VPN again.
+    await page.evaluate(() => {
+      for (let i = 0; i < 4; i++) window.__detentFromNative('network', JSON.stringify({ online: true, changed: true }));
+    });
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'reconnected after network change');
+    await page.evaluate(() => {
+      window.__detentFromNative('network', JSON.stringify({ online: true, changed: true }));
+      window.__detentFromNative('network', JSON.stringify({ online: false, changed: true }));
+      window.__detentFromNative('network', JSON.stringify({ online: true, changed: true }));
+    });
+    await sleep(250);
+    assert((await page.evaluate(() => window.__test.vpnStarts.length)) === startsNet + 1, 'no reconnect loop from tun network events');
+    await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'still connected after ignored network events');
     // Quick Settings tile path toggles the tunnel too
     await page.evaluate(() => window.__detentTileToggle());
     await waitFor(async () => (await txt('.home__state-text')) === 'Отключено', 'tile toggle disconnects');

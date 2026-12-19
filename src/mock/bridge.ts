@@ -57,17 +57,17 @@ function demoData(): { servers: ServerProfile[]; subscriptions: Subscription[] }
   };
   type Raw = [id: string, sid: string, name: string, host: string, port: number, type: ServerProfile['type'], delay: number | null, extra?: Partial<ServerProfile>];
   const raw: Raw[] = [
-    ['nl-1', 'sub-nord', '🇳🇱 Нидерланды · Амстердам-1', 'nl1.example.com', 443, 'vless', 38],
-    ['de-1', 'sub-nord', '🇩🇪 Германия · Франкфурт-1', 'de1.example.com', 443, 'vless', 42, { pinned: true }],
-    ['de-2', 'sub-nord', '🇩🇪 Германия · Франкфурт-2', 'de2.example.com', 443, 'vless', 47],
-    ['de-3', 'sub-nord', '🇩🇪 Германия · Берлин (резерв)', 'de3.example.com', 8443, 'vless', null],
-    ['fi-1', 'sub-nord', '🇫🇮 Финляндия · Хельсинки-1', 'fi1.example.com', 443, 'vless', 61],
-    ['tr-1', 'sub-nord', '🇹🇷 Турция · Стамбул-1', 'tr1.example.com', 443, 'vless', 96],
-    ['us-1', 'sub-nord', '🇺🇸 США · Нью-Йорк-1', 'us1.example.com', 443, 'vless', 184],
-    ['jp-1', 'sub-nord', '🇯🇵 Япония · Токио-1', 'jp1.example.com', 443, 'vless', 141, { hidden: true }],
-    ['kz-1', 'sub-reserve', '🇰🇿 Казахстан · Алматы-1', 'kz1.example.com', 443, 'vless', 74],
-    ['pl-1', 'sub-reserve', '🇵🇱 Польша · Варшава-1', 'pl1.example.com', 443, 'trojan', 52],
-    ['se-1', 'sub-reserve', '🇸🇪 Швеция · Стокгольм-1', 'se1.example.com', 443, 'vless', null],
+    ['nl-1', 'sub-nord', '🇳🇱 Нидерланды, Амстердам-1', 'nl1.example.com', 443, 'vless', 38],
+    ['de-1', 'sub-nord', '🇩🇪 Германия, Франкфурт-1', 'de1.example.com', 443, 'vless', 42, { pinned: true }],
+    ['de-2', 'sub-nord', '🇩🇪 Германия, Франкфурт-2', 'de2.example.com', 443, 'vless', 47],
+    ['de-3', 'sub-nord', '🇩🇪 Германия, Берлин (резерв)', 'de3.example.com', 8443, 'vless', null],
+    ['fi-1', 'sub-nord', '🇫🇮 Финляндия, Хельсинки-1', 'fi1.example.com', 443, 'vless', 61],
+    ['tr-1', 'sub-nord', '🇹🇷 Турция, Стамбул-1', 'tr1.example.com', 443, 'vless', 96],
+    ['us-1', 'sub-nord', '🇺🇸 США, Нью-Йорк-1', 'us1.example.com', 443, 'vless', 184],
+    ['jp-1', 'sub-nord', '🇯🇵 Япония, Токио-1', 'jp1.example.com', 443, 'vless', 141, { hidden: true }],
+    ['kz-1', 'sub-reserve', '🇰🇿 Казахстан, Алматы-1', 'kz1.example.com', 443, 'vless', 74],
+    ['pl-1', 'sub-reserve', '🇵🇱 Польша, Варшава-1', 'pl1.example.com', 443, 'trojan', 52],
+    ['se-1', 'sub-reserve', '🇸🇪 Швеция, Стокгольм-1', 'se1.example.com', 443, 'vless', null],
   ];
   const servers: ServerProfile[] = raw.map(([id, sid, name, host, port, type, delay, extra], i) => ({
     id,
@@ -93,7 +93,7 @@ const RULES: RulesView = {
   mode: 'smart',
   modeLabel: 'Умный',
   rules: [
-    { id: 'r1', title: 'Локальные сети', detail: '192.168.0.0/16 · 10.0.0.0/8 · 172.16.0.0/12', target: 'direct', kind: 'rule' },
+    { id: 'r1', title: 'Локальные сети', detail: '192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12', target: 'direct', kind: 'rule' },
     { id: 'r2', title: 'Российские домены', detail: 'rule-set: category-ru', target: 'direct', kind: 'rule' },
     { id: 'r3', title: 'Российские IP', detail: 'rule-set: geoip-ru', target: 'direct', kind: 'rule' },
     { id: 'r4', title: 'Реклама и трекеры', detail: 'rule-set: ads', target: 'block', kind: 'rule' },
@@ -185,7 +185,7 @@ function phaseToSnapshot(inputPhase: TunnelSnapshot['phase'] | 'auto-switched', 
     base.serverName = to.name;
     base.autoSwitchCount = 1;
     base.lastAutoSwitchAt = now - 25_000;
-    base.lastAutoSwitchFrom = '🇳🇱 Нидерланды · Амстердам-1';
+    base.lastAutoSwitchFrom = '🇳🇱 Нидерланды, Амстердам-1';
     base.lastAutoSwitchToId = to.id;
     base.sessionSince = now - 874_000; // continuous session
     base.events.push(
@@ -311,7 +311,7 @@ export function createMockBridge(): DetentBridge {
         tunnel: snapshot,
         ping,
         traffic: { ...traffic },
-        appInfo: { version: '0.1.1', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Detent', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
+        appInfo: { version: '0.1.2', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Detent', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
         rules: RULES,
       };
     },
@@ -434,7 +434,7 @@ export function createMockBridge(): DetentBridge {
           await new Promise((r) => setTimeout(r, 900));
           const id = `sub-${Date.now()}`;
           subscriptions.push({ id, name: inp.name || 'Новая подписка', url: inp.url, userAgentPreset: inp.userAgentPreset ?? 'detent', customUserAgent: inp.customUserAgent ?? null, sendHwid: !!inp.sendHwid, allowInsecureHttp: !!inp.allowInsecureHttp, autoUpdate: inp.autoUpdate ?? true, updateIntervalMin: inp.updateIntervalMin ?? 24, lastUpdatedAt: Date.now(), lastError: null, expireAt: null, totalBytes: null, usedBytes: null });
-          servers.unshift({ id: `${id}-1`, subscriptionId: id, name: '🇩🇪 Германия · Новый-1', type: 'vless', server: 'new1.example.com', port: 443, outbound: {}, pinned: false, hidden: false, order: 0, lastUsedAt: null, lastDelayMs: null, lastProbeAt: null, countryCode: 'DE' });
+          servers.unshift({ id: `${id}-1`, subscriptionId: id, name: '🇩🇪 Германия, Новый-1', type: 'vless', server: 'new1.example.com', port: 443, outbound: {}, pinned: false, hidden: false, order: 0, lastUsedAt: null, lastDelayMs: null, lastProbeAt: null, countryCode: 'DE' });
           emitData();
           return { ok: true, data: { added: 1, skipped: 0, subscriptionId: id } };
         }
@@ -518,7 +518,7 @@ export function createMockBridge(): DetentBridge {
         case 'checkUpdate':
           return {
             ok: true,
-            data: { current: '0.1.1', latest: '0.1.1', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
+            data: { current: '0.1.2', latest: '0.1.2', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
           };
         case 'installUpdate':
           return { ok: true };

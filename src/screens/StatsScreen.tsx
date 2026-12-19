@@ -17,7 +17,7 @@ export function StatsScreen() {
   const events = tunnel?.events ?? [];
 
   return (
-    <div className="stats screen-enter">
+    <div className="stats tab-enter">
       <div className="stats__inner">
         <div className="stats__head">
           <h1 className="t-large">{t('stats.title')}</h1>
@@ -63,7 +63,6 @@ function Overview({ events }: { events: EngineEvent[] }) {
         <div className="stats-card__head">
           <div className="stats-card__title">{t('stats.speedNow')}</div>
           <div className="stats-card__meta" data-live={connected || undefined}>
-            <span className="ping-dot" data-tone={connected ? 'good' : undefined} data-pulse={connected ? 'true' : undefined} />
             {connected ? t('phase.connected') : t('phase.disconnected')}
           </div>
         </div>
@@ -105,7 +104,7 @@ function Overview({ events }: { events: EngineEvent[] }) {
           <div className="stats-card__title">{t('stats.today')}</div>
           <div className="stat-big t-num">{formatBytes(todayTotal, lang)}</div>
           <div className="stat-sub">
-            {t('stats.total')} · {connected ? t('phase.connected').toLowerCase() : t('phase.disconnected').toLowerCase()}
+            {t('stats.total')}, {connected ? t('phase.connected').toLowerCase() : t('phase.disconnected').toLowerCase()}
           </div>
           <div className="stat-pair">
             <span>
@@ -141,7 +140,6 @@ function Overview({ events }: { events: EngineEvent[] }) {
             {recent.map((ev, i) => (
               <div className="event-row" key={`${ev.ts}-${i}`}>
                 <span className="event-row__time t-num">{formatTimeHM(ev.ts)}</span>
-                <span className="event-row__dot" data-kind={ev.kind} />
                 <span className="event-row__text">{eventText(t, ev)}</span>
               </div>
             ))}

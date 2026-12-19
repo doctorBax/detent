@@ -23,7 +23,7 @@ export function SettingsScreen() {
   const android = isAndroid();
 
   const modeLabel = settings.connectionMode === 'tun' ? t('settings.modeTun') : t('settings.modeProxy');
-  const lookValue = `${themeLabel(t, settings.theme)} · ${t(`accent.${settings.accentColor}`)}`;
+  const lookValue = `${themeLabel(t, settings.theme)}, ${t(`accent.${settings.accentColor}`)}`;
   const appValue = `${t('settings.autostartShort')}: ${settings.autoStart ? t('settings.on') : t('settings.off')}`;
 
   const groups: NavRow[][] = [
@@ -48,7 +48,7 @@ export function SettingsScreen() {
   ];
 
   return (
-    <div className="settings screen-enter">
+    <div className="settings tab-enter">
       <div className="settings__scroll">
         <div className="settings__inner">
           <h1 className="t-large settings__title">{t('settings.title')}</h1>
@@ -65,7 +65,7 @@ export function SettingsScreen() {
               ))}
             </div>
           ))}
-          <div className="settings__footer">Detent · sing-box · MIT</div>
+          <div className="settings__footer"><span>Detent</span><span>sing-box</span><span>MIT</span></div>
         </div>
       </div>
     </div>

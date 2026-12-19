@@ -78,16 +78,13 @@ export function RulesScreen() {
               <Icon name="chevron-down" size={15} className="dim" stroke={2} />
             </span>
           </button>
-          {modeMenu && (
-            <RoutingModeMenu
-              x={modeMenu.x}
-              y={modeMenu.y}
-              align="end"
-              value={rules.mode}
-              onPick={onPickMode}
-              onClose={() => setModeMenu(null)}
-            />
-          )}
+          <RoutingModeMenu
+            menu={modeMenu}
+            align="end"
+            value={rules.mode}
+            onPick={onPickMode}
+            onClose={() => setModeMenu(null)}
+          />
 
           <div className="section-title" style={{ padding: 0, margin: '20px 0 8px' }}>
             {t('rules.routing')}

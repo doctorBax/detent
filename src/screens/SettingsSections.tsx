@@ -185,7 +185,7 @@ export function SettingsRouting() {
         )}
       </div>
 
-      <div className="settings__footer">Detent · sing-box · MIT</div>
+      <div className="settings__footer"><span>Detent</span><span>sing-box</span><span>MIT</span></div>
     </SectionPush>
   );
 }
@@ -474,7 +474,7 @@ export function SettingsAbout() {
         </div>
       </div>
 
-      <div className="settings__footer">Detent · sing-box · MIT</div>
+      <div className="settings__footer"><span>Detent</span><span>sing-box</span><span>MIT</span></div>
     </SectionPush>
   );
 }

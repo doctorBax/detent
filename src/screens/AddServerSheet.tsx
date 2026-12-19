@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ImportResult, UaPreset } from '@shared/types';
 import { Icon } from '../components/Icon';
-import { Sheet } from '../components/overlays';
+import { Sheet, usePresence } from '../components/overlays';
 import { Segmented, Spinner, Switch } from '../components/ui';
 import { useI18n } from '../i18n';
 import { errorText } from '../lib/errors';
@@ -14,7 +14,8 @@ export function AddServerSheet() {
   const { t } = useI18n();
   const open = useStore((s) => s.addOpen);
   const rawTab = useStore((s) => s.addTab);
-  if (!open) return null;
+  const { mounted, closing } = usePresence(open, 290);
+  if (!mounted) return null;
   // Android has no native file picker wired: keep the same sheet without the "File" tab.
   const android = isAndroid();
   const tab: Tab = android && rawTab === 'file' ? 'links' : rawTab;
@@ -25,7 +26,7 @@ export function AddServerSheet() {
     { value: 'manual', label: t('add.tabManual') },
   ];
   return (
-    <Sheet title={t('add.title')} onClose={() => store.closeAdd()} wide>
+    <Sheet title={t('add.title')} onClose={() => store.closeAdd()} wide closing={closing}>
       <Segmented<Tab> value={tab} onChange={(v) => store.setAddTab(v)} options={tabs} ariaLabel={t('add.title')} />
       {tab === 'sub' && <SubForm />}
       {tab === 'links' && <LinksForm />}
@@ -49,7 +50,7 @@ function resultToast(res: { ok: boolean; error?: string; data?: unknown }, t: Re
     return;
   }
   let msg = t('add.resultAdded', { n: added });
-  if (data.skipped) msg += ` · ${t('add.resultSkipped', { n: data.skipped })}`;
+  if (data.skipped) msg += `, ${t('add.resultSkipped', { n: data.skipped })}`;
   store.toast(msg);
   done();
 }

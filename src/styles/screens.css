@@ -45,12 +45,6 @@
 }
 .splash__mark {
   color: var(--live);
-  animation: splash-pulse 1.6s ease-in-out infinite;
-}
-@keyframes splash-pulse {
-  50% {
-    opacity: 0.45;
-  }
 }
 .splash__name {
   font-size: 15px;
@@ -78,6 +72,12 @@
   flex-direction: column;
   align-items: center;
 }
+/* Top placement breathes on tall screens: the orb/status/ping/card group sits optically centred
+   while still scrolling normally when the content is taller than the window. */
+.home--top .home__inner {
+  flex: 1 0 auto;
+  justify-content: center;
+}
 .home__inner--empty {
   justify-content: center;
 }
@@ -102,22 +102,6 @@
   gap: 7px;
   margin-top: 0;
   min-height: 0;
-}
-.home__state-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-3);
-  flex: none;
-}
-.home__state-dot[data-tone='connected'] {
-  background: var(--live);
-}
-.home__state-dot[data-tone='warn'] {
-  background: var(--warn);
-}
-.home__state-dot[data-tone='danger'] {
-  background: var(--danger);
 }
 .home__state-text {
   font-size: 17px;
@@ -296,13 +280,12 @@
   margin-top: 2px;
 }
 .srv-section__title {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 620;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-3);
-  padding: 0 6px 6px;
+  letter-spacing: 0;
+  color: var(--text-2);
+  padding: 0 8px 6px;
 }
 .srv-section__empty {
   font-size: 13px;
@@ -390,7 +373,8 @@
   cursor: pointer;
   transition:
     background-color var(--dur-1) var(--ease),
-    opacity var(--dur-2) var(--ease);
+    opacity var(--dur-2) var(--ease),
+    transform 140ms var(--ease-out);
   position: relative;
 }
 .srv-row:hover {
@@ -398,6 +382,7 @@
 }
 .srv-row:active {
   background: var(--surface-2);
+  transform: scale(0.988);
 }
 .srv-row--sel {
   background: var(--surface-2);
@@ -464,7 +449,6 @@
 }
 .srv-row__ping[data-pending='true'] {
   color: var(--text-3);
-  animation: pulse 1.1s ease-in-out infinite;
 }
 .srv-row__check {
   width: 24px;
@@ -525,6 +509,25 @@
 .srv-hidden-toggle__chev--open {
   transform: rotate(90deg);
 }
+.srv-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: collapse-open 260ms var(--ease-ios) both;
+}
+.srv-collapse__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+@keyframes collapse-open {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0.4;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
 .push__scroll > .srv-section:last-child {
   padding-bottom: 8px;
 }
@@ -584,7 +587,8 @@
   flex: 1;
   background: transparent;
   border: 0;
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
   appearance: none;
   padding: 12px 0;
   font-size: 15px;
@@ -868,29 +872,6 @@
   flex: none;
   width: 36px;
 }
-.event-row__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-3);
-  flex: none;
-  align-self: center;
-}
-.event-row__dot[data-kind='failover-done'],
-.event-row__dot[data-kind='connected'],
-.event-row__dot[data-kind='recovered'],
-.event-row__dot[data-kind='restored'] {
-  background: var(--live);
-}
-.event-row__dot[data-kind='failover-start'],
-.event-row__dot[data-kind='failover-paused'],
-.event-row__dot[data-kind='network-offline'] {
-  background: var(--warn);
-}
-.event-row__dot[data-kind='failed'],
-.event-row__dot[data-kind='failover-failed'] {
-  background: var(--danger);
-}
 .event-row__text {
   color: var(--text);
   min-width: 0;
@@ -1073,7 +1054,9 @@
   min-width: 44px;
 }
 .settings__footer {
-  text-align: center;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
   font-size: 11.5px;
   color: var(--text-3);
   margin-top: 26px;
@@ -1359,10 +1342,9 @@
   font-size: 10.5px;
 }
 .log-line__src {
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--text-3);
 }
 .log-line__text {
@@ -1396,5 +1378,12 @@
   }
   .titlebar__center {
     left: calc(50% + var(--rail-w) / 2);
+  }
+}
+
+/* Local reduced-motion guard (mirrors the global one in base.css for per-file audits). */
+@media (prefers-reduced-motion: reduce) {
+  .srv-collapse {
+    animation: none;
   }
 }

@@ -14,6 +14,11 @@ import './android.css';
 
 window.__detentPlatform = 'android';
 
+// Same-document View Transitions drive push/pop; opt out of DOM entrance keyframes when available.
+if (typeof document !== 'undefined' && typeof (document as Document & { startViewTransition?: unknown }).startViewTransition === 'function') {
+  document.documentElement.classList.add('vt-supported');
+}
+
 // navigator.clipboard is unavailable on file:// in WebView: route clipboard calls to the native bridge.
 try {
   const native = window.DetentNative;

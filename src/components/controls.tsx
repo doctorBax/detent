@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AccentColor, PingState, ServerProfile, TunnelPhase, TunnelSnapshot } from '@shared/types';
 import { Icon } from './Icon';
 import { OrbLabelCanvas, OrbSphere, type OrbLabel } from './Orb';
@@ -147,9 +147,7 @@ export function CapsuleControl({ tunnel, onToggle }: { tunnel: TunnelSnapshot; o
         <Icon name="wifi-off" size={21} stroke={1.8} />
       ) : tunnel.phase === 'failed' ? (
         <Icon name="refresh" size={20} stroke={1.9} />
-      ) : (
-        <span className="capsule-ctl__dot" aria-hidden="true" />
-      )}
+      ) : null}
       <span>{text}</span>
     </button>
   );
@@ -173,9 +171,10 @@ export function PingReadout({
   const muted = ms == null;
   const unit = lang === 'ru' ? 'мс' : 'ms';
   let caption = t('home.ping');
-  if (measuring) caption = `${t('home.ping')} · ${t('home.measuring')}`;
-  else if (mine?.lossPct != null) caption = `${t('home.ping')} · ${t('home.loss')} ${mine.lossPct}%`;
-  else caption = `${t('home.ping')} · ${t('home.pingTap')}`;
+  if (measuring) caption = `${t('home.ping')}, ${t('home.measuring')}`;
+  else if (mine?.lossPct != null) caption = `${t('home.ping')}, ${t('home.loss')} ${mine.lossPct}%`;
+  else caption = `${t('home.ping')}, ${t('home.pingTap')}`;
+  const numKey = measuring ? 'measuring' : ms != null ? String(Math.round(ms)) : 'none';
   return (
     <button
       type="button"
@@ -187,13 +186,12 @@ export function PingReadout({
       aria-label={`${t('home.ping')}: ${formatPing(ms)}. ${t('home.pingTap')}`}
     >
       <span className="ping-readout__main">
-        <span className="ping-readout__num">{measuring ? '…' : ms != null ? Math.round(ms) : '—'}</span>
+        <span className="ping-readout__num" key={numKey}>
+          {measuring ? '…' : ms != null ? Math.round(ms) : '—'}
+        </span>
         {!measuring && ms != null && <span className="ping-readout__unit">{unit}</span>}
       </span>
-      <span className="ping-readout__caption">
-        <span className="ping-dot" data-tone={tone ?? undefined} data-pulse={measuring ? 'true' : undefined} />
-        {caption}
-      </span>
+      <span className="ping-readout__caption">{caption}</span>
     </button>
   );
 }
@@ -231,7 +229,7 @@ export function ServerCard({
       <FlagTile code={code} size={42} radius={13} />
       <span className="server-card__text">
         <span className="server-card__sub">
-          {subscriptionName ? `${subscriptionName} →` : `${t('home.manual')} · ${server.type.toUpperCase()}`}
+          {subscriptionName ?? `${t('home.manual')}, ${server.type.toUpperCase()}`}
         </span>
         <span className="server-card__name">{title}</span>
       </span>
@@ -250,8 +248,49 @@ export function TabBar({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => 
     { id: 'stats', icon: 'chart', label: t('tab.stats') },
     { id: 'settings', icon: 'gear', label: t('tab.settings') },
   ];
+  const navRef = useRef<HTMLElement>(null);
+  const iconRefs = useRef<Record<TabId, HTMLSpanElement | null>>({ home: null, stats: null, settings: null });
+  const [pill, setPill] = useState<{ x: number; y: number } | null>(null);
+  const [pillAnimated, setPillAnimated] = useState(false);
+
+  const measure = useCallback(() => {
+    const nav = navRef.current;
+    const icon = iconRefs.current[tab];
+    if (!nav || !icon) return;
+    const nr = nav.getBoundingClientRect();
+    const ir = icon.getBoundingClientRect();
+    setPill({ x: ir.left - nr.left, y: ir.top - nr.top });
+  }, [tab]);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure]);
+
+  useEffect(() => {
+    let raf = 0;
+    // Arm the slide only after the first position is painted so the pill never flies in from 0,0.
+    raf = requestAnimationFrame(() => setPillAnimated(true));
+    const onResize = () => measure();
+    window.addEventListener('resize', onResize);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && navRef.current) {
+      ro = new ResizeObserver(() => measure());
+      ro.observe(navRef.current);
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+      ro?.disconnect();
+    };
+  }, [measure]);
+
   return (
-    <nav className="tabbar" role="tablist" aria-label="Detent">
+    <nav className="tabbar" role="tablist" aria-label="Detent" ref={navRef}>
+      <span
+        className={classNames('tabbar__pill', pillAnimated && 'tabbar__pill--animated')}
+        style={pill ? { transform: `translate3d(${pill.x}px, ${pill.y}px, 0)` } : undefined}
+        aria-hidden="true"
+      />
       {items.map((it) => (
         <button
           key={it.id}
@@ -261,7 +300,12 @@ export function TabBar({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => 
           className="tabbar__item"
           onClick={() => onChange(it.id)}
         >
-          <span className="tabbar__icon">
+          <span
+            className="tabbar__icon"
+            ref={(el) => {
+              iconRefs.current[it.id] = el;
+            }}
+          >
             <Icon name={it.icon} size={22} stroke={tab === it.id ? 1.9 : 1.7} />
           </span>
           <span>{it.label}</span>

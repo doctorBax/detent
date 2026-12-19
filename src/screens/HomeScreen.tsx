@@ -50,7 +50,7 @@ export function HomeScreen() {
 
   if (visible.length === 0) {
     return (
-      <div className="home screen-enter">
+      <div className="home tab-enter">
         <div className="home__inner home__inner--empty">
           <div className="empty">
             <div className="empty__icon">
@@ -175,13 +175,16 @@ export function HomeScreen() {
     }
   }
 
-  const modeChip = (
-    <span className="server-card__badge">
-      <span className="mode-chip" data-mode={settings.connectionMode} title={t('home.modeChipHint')}>
-        {settings.connectionMode === 'tun' ? 'TUN' : t('home.proxyMode')}
+  // Only the non-default TUN capture mode earns a chip on the card; proxy is the quiet default
+  // and the chip used to squeeze the server name.
+  const modeChip =
+    settings.connectionMode === 'tun' ? (
+      <span className="server-card__badge">
+        <span className="mode-chip" data-mode="tun" title={t('home.modeChipHint')}>
+          TUN
+        </span>
       </span>
-    </span>
-  );
+    ) : undefined;
   const card = (
     <ServerCard server={server} subscriptionName={subName} onClick={openServers} badge={modeChip} />
   );
@@ -189,12 +192,11 @@ export function HomeScreen() {
   if (placement === 'thumb') {
     const timerRunning = tunnel.sessionSince != null;
     return (
-      <div className="home home--thumb screen-enter">
+      <div className="home home--thumb tab-enter">
         <div className="home__inner">
           <div className="home__spacer" aria-hidden="true" />
           <div className="home__stack">
             <div className="home__state home__state--row" data-tone={stateTone}>
-              <span className="home__state-dot" data-tone={stateTone} />
               <span className="home__state-text" data-tone={stateTone}>
                 {stateText}
               </span>
@@ -225,7 +227,7 @@ export function HomeScreen() {
   }
 
   return (
-    <div className="home home--top screen-enter">
+    <div className="home home--top tab-enter">
       <div className="home__inner">
         <div className="home__btn-wrap">
           <RoundControl tunnel={tunnel} onToggle={onToggle} accent={settings.accentColor} />

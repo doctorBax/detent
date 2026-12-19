@@ -4,9 +4,11 @@
 //         public/favicon.png
 //         android/app/res/mipmap-*/ic_launcher[_round].png, drawable-xxxhdpi/ic_launcher_foreground.png
 //
-// Design — the Detent orb: a glossy green glass sphere on a pure black field.
+// Design — the Detent orb: a glossy green glass sphere on a pure black field with a flat white
+// «:D» wrapped over the sphere (center undistorted, edges compressed & bending).
 // Desktop icons use a black rounded tile (transparent corners); Android's adaptive foreground
 // carries the orb alone (black background colour), slightly larger than the desktop proportion.
+// Tray icons stay plain orbs (no label).
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -24,6 +26,7 @@ if (!CHROME) {
 const OUT = path.resolve('resources/icons');
 const ANDROID_RES = path.resolve('android/app/res');
 mkdirSync(OUT, { recursive: true });
+const GOLOS_B64 = readFileSync(path.resolve('src/assets/fonts/GolosText-Variable.ttf')).toString('base64');
 
 // ---------- Palettes ----------
 
@@ -245,22 +248,102 @@ async function render(svg, size) {
   return renderPage.screenshot({ omitBackground: true, type: 'png', clip: { x: 0, y: 0, width: size, height: size } });
 }
 
+// ---- App icon: orb + wrapped flat white «:D» label ----
+// The label lives in a 420×420 canvas centered on the sphere and is barrel-warped exactly like
+// the in-app orb timer (center untouched, edges compressed/bent), then CSS-scaled with the orb
+// radius so every icon variant keeps the approved 1024×1024 proportion.
+function appIconHtml(svg, r, size) {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family:'Golos'; src:url(data:font/ttf;base64,${GOLOS_B64}) format('truetype'); font-weight:400 900; }
+html,body { margin:0; padding:0; background:transparent; }
+.icon { position:relative; width:1024px; height:1024px; transform-origin:0 0; transform:scale(${size / 1024}); }
+.icon > svg { position:absolute; left:0; top:0; width:1024px; height:1024px; display:block; }
+.overlay { position:absolute; left:${512 - r}px; top:${512 - r}px; width:${2 * r}px; height:${2 * r}px; display:block; }
+</style></head><body>
+<div class="icon">
+  ${svg}
+  <canvas class="overlay" id="ov" width="420" height="420"></canvas>
+</div>
+<script>
+window.__ready = false;
+(async () => {
+  await document.fonts.load('680 380px Golos');
+  await document.fonts.ready;
+  const T = 672, TC = T / 2;
+  const tex = document.createElement('canvas');
+  tex.width = tex.height = T;
+  const tc = tex.getContext('2d');
+  tc.fillStyle = '#ffffff';
+  tc.save();
+  tc.translate(TC, TC + 10);
+  tc.scale(1, 1.08);
+  tc.font = '680 380px Golos';
+  tc.textAlign = 'center';
+  tc.textBaseline = 'middle';
+  tc.fillText(':D', 0, 0);
+  tc.restore();
+  const src = tc.getImageData(0, 0, T, T).data;
+  const out = document.getElementById('ov');
+  const W = out.width, OC = W / 2, R = 210;
+  const oc = out.getContext('2d');
+  const img = oc.createImageData(W, W);
+  const dst = img.data;
+  const sample = (x, y, ch) => {
+    if (x < 0 || y < 0 || x >= T - 1 || y >= T - 1) return 0;
+    const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy;
+    const i00 = (iy * T + ix) * 4 + ch, i10 = i00 + 4, i01 = i00 + T * 4, i11 = i01 + 4;
+    return (src[i00] * (1 - fx) + src[i10] * fx) * (1 - fy) + (src[i01] * (1 - fx) + src[i11] * fx) * fy;
+  };
+  for (let y = 0; y < W; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = x + 0.5 - OC, dy = y + 0.5 - OC;
+      const r = Math.hypot(dx, dy) / R;
+      if (r >= 0.999) continue;
+      const k = 1 + 0.65 * r * r;
+      const sx = TC + dx * k, sy = TC + dy * k;
+      const a = sample(sx, sy, 3);
+      if (a <= 0) continue;
+      const di = (y * W + x) * 4;
+      dst[di] = sample(sx, sy, 0);
+      dst[di + 1] = sample(sx, sy, 1);
+      dst[di + 2] = sample(sx, sy, 2);
+      dst[di + 3] = a;
+    }
+  }
+  oc.putImageData(img, 0, 0);
+  window.__ready = true;
+})();
+</script>
+</body></html>`;
+}
+
+let iconPage = null;
+async function renderAppIcon(svg, r, size) {
+  if (!iconPage) iconPage = await browser.newPage({ viewport: { width: 1024, height: 1024 }, deviceScaleFactor: 1 });
+  await iconPage.setViewportSize({ width: size, height: size });
+  await iconPage.setContent(appIconHtml(svg, r, size), { waitUntil: 'load' });
+  await iconPage.waitForFunction(() => window.__ready === true, null, { timeout: 5000 });
+  await iconPage.waitForTimeout(40);
+  return iconPage.screenshot({ omitBackground: true, type: 'png', clip: { x: 0, y: 0, width: size, height: size } });
+}
+
 // ---- App icon (ico + png) ----
+const APP_R = 348;
 const appSizes = [16, 24, 32, 48, 64, 128, 256];
 const appEntries = [];
-for (const s of appSizes) appEntries.push({ size: s, png: await render(APP_SVG(), s) });
+for (const s of appSizes) appEntries.push({ size: s, png: await renderAppIcon(APP_SVG(), APP_R, s) });
 writeFileSync(path.join(OUT, 'icon.ico'), buildIco(appEntries));
-writeFileSync(path.join(OUT, 'icon.png'), await render(APP_SVG(), 512));
+writeFileSync(path.join(OUT, 'icon.png'), await renderAppIcon(APP_SVG(), APP_R, 512));
 writeFileSync(path.join(OUT, '256x256.png'), appEntries.find((e) => e.size === 256).png);
 
 // Web favicon (also prevents the dev-server 404).
 const PUBLIC = path.resolve('public');
 mkdirSync(PUBLIC, { recursive: true });
-writeFileSync(path.join(PUBLIC, 'favicon.png'), await render(APP_SVG(), 64));
+writeFileSync(path.join(PUBLIC, 'favicon.png'), await renderAppIcon(APP_SVG(), APP_R, 64));
 
 // 1024 px preview for design review (not shipped).
 if (existsSync(path.resolve('research'))) {
-  writeFileSync(path.resolve('research/icon-preview.png'), await render(APP_SVG(), 1024));
+  writeFileSync(path.resolve('research/icon-preview.png'), await renderAppIcon(APP_SVG(), APP_R, 1024));
 }
 
 // ---- Tray icons: idle grey + accent-coloured active, for dark (`-light`) and light (`-dark`) taskbars ----
@@ -299,7 +382,7 @@ if (existsSync(path.dirname(ANDROID_RES))) {
   for (const [dpi, size] of densities) {
     const dir = path.join(ANDROID_RES, `mipmap-${dpi}`);
     mkdirSync(dir, { recursive: true });
-    const png = await render(ANDROID_LEGACY_SVG(), size);
+    const png = await renderAppIcon(ANDROID_LEGACY_SVG(), 372, size);
     writeFileSync(path.join(dir, 'ic_launcher.png'), png);
     // Pre-API-26 devices have no adaptive icons; roundIcon must also resolve there.
     writeFileSync(path.join(dir, 'ic_launcher_round.png'), png);
@@ -307,7 +390,7 @@ if (existsSync(path.dirname(ANDROID_RES))) {
   // 432 px at xxxhdpi = 108 dp (the adaptive-icon foreground layer size).
   const fgDir = path.join(ANDROID_RES, 'drawable-xxxhdpi');
   mkdirSync(fgDir, { recursive: true });
-  writeFileSync(path.join(fgDir, 'ic_launcher_foreground.png'), await render(ANDROID_FG_SVG(), 432));
+  writeFileSync(path.join(fgDir, 'ic_launcher_foreground.png'), await renderAppIcon(ANDROID_FG_SVG(), 256, 432));
   console.log('android icons written to', ANDROID_RES);
 }
 

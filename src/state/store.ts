@@ -17,6 +17,7 @@ import {
   type UpdateInfo,
 } from '@shared/types';
 import { createMockBridge } from '../mock/bridge';
+import { withNavTransition, type NavTransitionKind } from '../lib/nav';
 
 export type Tab = 'home' | 'stats' | 'settings';
 export type Pushed =
@@ -90,7 +91,7 @@ const initial: UiState = {
   tunnel: null,
   ping: { serverId: null, ms: null, lossPct: null, measuring: false, at: null },
   traffic: EMPTY_TRAFFIC,
-  appInfo: { version: '0.1.1', coreVersion: null, platform: '', dataDir: '', systemLocale: 'ru-RU', isElevated: false },
+  appInfo: { version: '0.1.2', coreVersion: null, platform: '', dataDir: '', systemLocale: 'ru-RU', isElevated: false },
   rules: { mode: 'smart', modeLabel: '', rules: [], dns: [], ruleSets: [] },
   connections: EMPTY_CONNECTIONS,
   logs: [],
@@ -108,6 +109,26 @@ const initial: UiState = {
 
 let bridgeRef: DetentBridge | null = null;
 let toastSeq = 1;
+
+/** Parent route for each pushed screen: moving to it (or to null) is a back/pop, anything else is a push. */
+const PARENT: Partial<Record<Exclude<Pushed, null>, Pushed>> = {
+  servers: null,
+  rules: 'settings-routing',
+  apps: 'settings-routing',
+  logs: 'settings-data',
+  'settings-connection': null,
+  'settings-routing': null,
+  'settings-appearance': null,
+  'settings-app': null,
+  'settings-data': null,
+  'settings-about': null,
+};
+
+function navKind(from: Pushed, to: Pushed): NavTransitionKind {
+  if (to === null) return 'pop';
+  if (from != null && PARENT[from] === to) return 'pop';
+  return 'push';
+}
 
 class Store {
   private state: UiState = initial;
@@ -235,15 +256,25 @@ class Store {
   }
 
   setTab(tab: Tab) {
-    this.set({ tab, pushed: null });
+    if (tab === this.state.tab && this.state.pushed == null) return;
+    if (this.state.pushed != null) {
+      // Keyboard shortcuts can change tabs while a pushed screen is open: treat it as a pop.
+      withNavTransition('pop', () => this.set({ tab, pushed: null }));
+    } else {
+      this.set({ tab, pushed: null });
+    }
   }
 
   push(pushed: Pushed) {
-    this.set({ pushed });
+    if (pushed === this.state.pushed) return;
+    const kind = navKind(this.state.pushed, pushed);
+    withNavTransition(kind, () => this.set({ pushed }));
   }
 
   openAdd(tab: UiState['addTab'] = 'sub') {
-    this.set({ pushed: 'servers', addOpen: true, addTab: tab });
+    const patch = { pushed: 'servers' as Pushed, addOpen: true, addTab: tab };
+    if (this.state.pushed === 'servers') this.set(patch);
+    else withNavTransition('push', () => this.set(patch));
   }
 
   closeAdd() {

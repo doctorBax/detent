@@ -9,9 +9,12 @@ import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
 import android.util.Log;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -26,9 +29,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Single-screen WebView shell. The Android WebView runs the same React UI as the desktop app
@@ -49,6 +54,10 @@ public class MainActivity extends Activity implements Events.Sink {
     private boolean pageLoaded = false;
     private boolean pendingKillSwitch = false;
     private ConnectivityManager.NetworkCallback networkCallback;
+    private HandlerThread networkThread;
+    private Handler networkHandler;
+    private final Object networkLock = new Object();
+    private final Set<Network> upstreamNetworks = new HashSet<>();
     private volatile Network currentNetwork;
     private boolean networkFirst = true;
 
@@ -131,28 +140,94 @@ public class MainActivity extends Activity implements Events.Sink {
         }
     }
 
+    /**
+     * Tracks the underlying (non-VPN) internet networks only. A default-network callback would also
+     * fire when our own VPN comes up or is reloaded, which looks like a "network changed" event to
+     * the bridge and causes an endless reconnect loop: vpnStart -> tun established -> onAvailable(vpn)
+     * -> connect(reconnect) -> vpnStart ... VPN networks are therefore filtered out by transport.
+     */
+    private static boolean isUpstream(ConnectivityManager cm, Network network) {
+        if (network == null) return false;
+        try {
+            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            if (caps == null) return false;
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return false;
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private void onUpstreamAvailable(ConnectivityManager cm, Network network) {
+        if (!isUpstream(cm, network)) return;
+        boolean changed;
+        synchronized (networkLock) {
+            if (upstreamNetworks.contains(network)) return;
+            upstreamNetworks.add(network);
+            changed = !networkFirst && (currentNetwork == null || !network.equals(currentNetwork));
+            networkFirst = false;
+            if (currentNetwork == null) currentNetwork = network;
+        }
+        emitNetwork(true, changed);
+    }
+
+    private void onUpstreamLost(Network network) {
+        boolean online = true;
+        boolean changed = false;
+        synchronized (networkLock) {
+            if (!upstreamNetworks.remove(network)) return;
+            if (currentNetwork != null && network.equals(currentNetwork)) {
+                currentNetwork = upstreamNetworks.isEmpty() ? null : upstreamNetworks.iterator().next();
+                changed = true;
+            }
+            if (currentNetwork == null) {
+                networkFirst = false;
+                online = false;
+                changed = true;
+            }
+        }
+        emitNetwork(online, changed);
+    }
+
     private void startNetworkMonitor() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm == null) return;
+            HandlerThread ht = new HandlerThread("detent-netmon");
+            ht.start();
+            networkThread = ht;
+            networkHandler = new Handler(ht.getLooper());
             networkCallback = new ConnectivityManager.NetworkCallback() {
                 @Override
                 public void onAvailable(Network network) {
-                    boolean changed = !networkFirst && (currentNetwork == null || !network.equals(currentNetwork));
-                    networkFirst = false;
-                    currentNetwork = network;
-                    emitNetwork(true, changed);
+                    onUpstreamAvailable(cm, network);
                 }
 
                 @Override
                 public void onLost(Network network) {
-                    if (currentNetwork != null && !network.equals(currentNetwork)) return;
-                    currentNetwork = null;
-                    networkFirst = false;
-                    emitNetwork(false, true);
+                    onUpstreamLost(network);
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    if (isUpstream(cm, network)) onUpstreamAvailable(cm, network);
+                    else onUpstreamLost(network);
                 }
             };
-            cm.registerDefaultNetworkCallback(networkCallback);
+            NetworkRequest request = new NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+                    .build();
+            cm.registerNetworkCallback(request, networkCallback, networkHandler);
+            // No usable network at startup (airplane mode etc.): report offline once.
+            networkHandler.postDelayed(() -> {
+                boolean offline;
+                synchronized (networkLock) {
+                    offline = networkFirst && currentNetwork == null;
+                    if (offline) networkFirst = false;
+                }
+                if (offline) emitNetwork(false, false);
+            }, 1500);
         } catch (Throwable e) {
             Log.w(TAG, "network monitor", e);
         }
@@ -161,6 +236,15 @@ public class MainActivity extends Activity implements Events.Sink {
     private void stopNetworkMonitor() {
         ConnectivityManager.NetworkCallback cb = networkCallback;
         networkCallback = null;
+        Handler h = networkHandler;
+        networkHandler = null;
+        if (h != null) {
+            try {
+                h.removeCallbacksAndMessages(null);
+            } catch (Throwable ignored) {
+                /* ignore */
+            }
+        }
         if (cb != null) {
             try {
                 ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -168,6 +252,19 @@ public class MainActivity extends Activity implements Events.Sink {
             } catch (Throwable ignored) {
                 /* ignore */
             }
+        }
+        HandlerThread ht = networkThread;
+        networkThread = null;
+        if (ht != null) {
+            try {
+                ht.quitSafely();
+            } catch (Throwable ignored) {
+                /* ignore */
+            }
+        }
+        synchronized (networkLock) {
+            upstreamNetworks.clear();
+            currentNetwork = null;
         }
     }
 
@@ -373,7 +470,7 @@ public class MainActivity extends Activity implements Events.Sink {
         public String getInfo() {
             JSONObject o = new JSONObject();
             try {
-                o.put("version", "0.1.1");
+                o.put("version", "0.1.2");
                 o.put("coreVersion", LibboxInit.coreVersion());
                 o.put("filesDir", getFilesDir().getAbsolutePath());
                 o.put("sdkInt", Build.VERSION.SDK_INT);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ServerProfile, Subscription } from '@shared/types';
 import { Icon } from '../components/Icon';
-import { Menu, type MenuItem } from '../components/overlays';
+import { MenuHost, type MenuItem } from '../components/overlays';
 import { Chip, FlagTile, IconButton, Spinner } from '../components/ui';
 import { useI18n } from '../i18n';
 import { store, useStore } from '../state/store';
@@ -58,6 +58,7 @@ interface MenuState {
   x: number;
   y: number;
   items: MenuItem[];
+  align?: 'start' | 'end';
 }
 
 export function ServersScreen() {
@@ -263,7 +264,7 @@ export function ServersScreen() {
             {s.pinned && <Icon name="pin" size={12} stroke={1.9} className="srv-row__pin" />}
           </div>
           <div className="srv-row__sub ellipsis">
-            {protocolLabel(s.type)} · {s.server}
+            {protocolLabel(s.type)}, {s.server}
             {s.port !== 443 ? `:${s.port}` : ''}
           </div>
         </div>
@@ -439,14 +440,20 @@ export function ServersScreen() {
                   <Icon name="chevron-right" size={15} stroke={2} className={classNames('srv-hidden-toggle__chev', hiddenOpen && 'srv-hidden-toggle__chev--open')} />
                   <span>{t('servers.hidden', { n: hidden.length })}</span>
                 </button>
-                {hiddenOpen && <div className="srv-list">{hidden.map((s) => renderRow(s, true))}</div>}
+                {hiddenOpen && (
+                  <div className="srv-collapse">
+                    <div className="srv-collapse__inner">
+                      <div className="srv-list">{hidden.map((s) => renderRow(s, true))}</div>
+                    </div>
+                  </div>
+                )}
               </section>
             )}
           </>
         )}
       </div>
 
-      {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} align="end" />}
+      <MenuHost menu={menu} onClose={() => setMenu(null)} />
     </div>
   );
 }

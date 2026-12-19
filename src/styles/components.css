@@ -23,7 +23,7 @@
   white-space: nowrap;
 }
 .btn:active {
-  transform: scale(0.985);
+  transform: scale(0.97);
 }
 .btn[disabled] {
   opacity: 0.42;
@@ -171,19 +171,22 @@ button.chip:active {
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
-  transition: transform var(--dur-3) var(--ease);
+  transform-origin: left center;
+  /* Compositor-only: the pressed thumb stretches with scaleX, never by animating width. */
+  transition: transform 300ms var(--ease-ios);
 }
 .switch[aria-checked='true'] {
   background: var(--live);
 }
 .switch[aria-checked='true']::after {
   transform: translateX(18px);
+  transform-origin: right center;
 }
 .switch:active::after {
-  width: 26px;
+  transform: scaleX(1.08);
 }
 .switch[aria-checked='true']:active::after {
-  transform: translateX(16px);
+  transform: translateX(18px) scaleX(1.08);
 }
 .switch[disabled] {
   opacity: 0.4;
@@ -209,7 +212,7 @@ button.chip:active {
   border-radius: 10px;
   background: var(--surface-3);
   z-index: 0;
-  transition: transform var(--dur-3) var(--ease);
+  transition: transform 320ms var(--ease-ios);
 }
 .segmented__item {
   position: relative;
@@ -430,14 +433,6 @@ button.chip:active {
   background: var(--surface-1);
   color: var(--text-2);
 }
-.capsule-ctl__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.55;
-  flex: none;
-}
 
 /* ---------- Ping readout ---------- */
 
@@ -496,28 +491,17 @@ button.chip:active {
   font-weight: 500;
   white-space: nowrap;
 }
-.ping-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text-3);
-  flex: none;
+.ping-readout__num {
+  animation: ping-num-in 180ms var(--ease-out) both;
 }
-.ping-dot[data-tone='good'] {
-  background: var(--live);
-}
-.ping-dot[data-tone='warn'] {
-  background: var(--warn);
-}
-.ping-dot[data-tone='bad'] {
-  background: var(--danger);
-}
-.ping-dot[data-pulse='true'] {
-  animation: pulse 1.2s ease-in-out infinite;
-}
-@keyframes pulse {
-  50% {
-    opacity: 0.35;
+@keyframes ping-num-in {
+  from {
+    opacity: 0.45;
+    transform: translateY(2px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -527,20 +511,20 @@ button.chip:active {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 13px 14px 13px 13px;
   border-radius: var(--r-xl);
   background: var(--surface-1);
   text-align: left;
   transition:
     background-color var(--dur-2) var(--ease),
-    transform var(--dur-1) var(--ease);
+    transform 140ms var(--ease-out);
 }
 .server-card:hover {
   background: var(--surface-2);
 }
 .server-card:active {
-  transform: scale(0.988);
+  transform: scale(0.97);
 }
 .server-card--empty {
   border: 1px dashed var(--hairline-strong);
@@ -587,20 +571,15 @@ button.chip:active {
 .mode-chip {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 7px;
-  background: var(--surface-3);
-  color: var(--text-2);
-  font-size: 10.5px;
-  font-weight: 680;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.mode-chip[data-mode='tun'] {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
   background: var(--live-soft);
   color: var(--live);
+  font-size: 11.5px;
+  font-weight: 620;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 .update-badge {
   flex: none;
@@ -690,9 +669,32 @@ button.chip:active {
   position: fixed;
   inset: 0;
   z-index: 80;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: default;
   background: var(--scrim);
-  animation: fade-in var(--dur-3) var(--ease) both;
+  animation: scrim-in 300ms var(--ease-ios) both;
   backdrop-filter: blur(2px);
+}
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.scrim--out {
+  animation: scrim-out 280ms var(--ease-ios) both;
+  pointer-events: none;
+}
+@keyframes scrim-out {
+  to {
+    opacity: 0;
+  }
 }
 
 .sheet {
@@ -700,7 +702,7 @@ button.chip:active {
   z-index: 81;
   left: 50%;
   bottom: 0;
-  transform: translateX(-50%);
+  transform: translate(-50%, var(--sheet-y, 0px));
   width: min(100%, 470px);
   max-height: 90%;
   display: flex;
@@ -709,33 +711,70 @@ button.chip:active {
   border: 1px solid var(--hairline);
   border-bottom: 0;
   border-radius: 26px 26px 0 0;
-  animation: sheet-up var(--dur-4) var(--ease) both;
+  animation: sheet-up 420ms var(--ease-ios) both;
+  transition: transform 360ms var(--ease-ios);
   overflow: hidden;
+  will-change: transform;
+}
+.sheet:focus {
+  outline: 2px solid transparent;
+}
+.sheet[data-dragging='true'] {
+  animation: none;
+  transition: none;
+  cursor: grabbing;
+}
+.sheet[data-closing='true'] {
+  animation: sheet-out 290ms var(--ease-ios) both;
+  pointer-events: none;
 }
 @keyframes sheet-up {
   from {
-    transform: translate(-50%, 40px);
-    opacity: 0;
+    transform: translate(-50%, 100%);
   }
   to {
     transform: translate(-50%, 0);
+  }
+}
+@keyframes sheet-out {
+  from {
+    transform: translate(-50%, var(--sheet-y, 0px));
     opacity: 1;
+  }
+  to {
+    transform: translate(-50%, 100%);
+    opacity: 0.4;
   }
 }
 .sheet__grab {
+  width: 56px;
+  height: 22px;
+  margin: 4px auto 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+.sheet__grab::before {
+  content: '';
   width: 36px;
   height: 4px;
   border-radius: 999px;
   background: var(--hairline-strong);
-  margin: 8px auto 0;
-  flex: none;
 }
 .sheet__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px 6px 20px;
+  padding: 4px 12px 6px 20px;
   flex: none;
+  cursor: grab;
+  touch-action: none;
+}
+.sheet__head button {
+  cursor: pointer;
 }
 .sheet__title {
   font-size: 19px;
@@ -758,6 +797,9 @@ button.chip:active {
   place-items: center;
   padding: 20px;
 }
+.dialog-wrap[data-closing='true'] {
+  pointer-events: none;
+}
 .dialog {
   position: relative;
   z-index: 86;
@@ -769,7 +811,13 @@ button.chip:active {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: dialog-in var(--dur-3) var(--ease) both;
+  animation: dialog-in 220ms var(--ease-ios) both;
+}
+.dialog:focus {
+  outline: 2px solid transparent;
+}
+.dialog-wrap[data-closing='true'] .dialog {
+  animation: dialog-out 190ms var(--ease-ios) both;
 }
 @keyframes dialog-in {
   from {
@@ -779,6 +827,12 @@ button.chip:active {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
   }
 }
 .dialog__msg {
@@ -803,16 +857,26 @@ button.chip:active {
   border-radius: 16px;
   padding: 5px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
-  animation: menu-in var(--dur-2) var(--ease) both;
+  animation: menu-in 180ms var(--ease-out) both;
+}
+.menu--closing {
+  animation: menu-out 130ms var(--ease-ios) both;
+  pointer-events: none;
 }
 @keyframes menu-in {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(-4px);
+    transform: scale(0.94);
   }
   to {
     opacity: 1;
     transform: none;
+  }
+}
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
   }
 }
 .menu__item {
@@ -879,18 +943,24 @@ button.chip:active {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
+  border: 0;
   border-radius: var(--r-full);
   background: var(--toast-bg);
   color: #f5f5f7;
   font-size: 13.5px;
   font-weight: 550;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  animation: toast-in var(--dur-3) var(--ease) both;
+  animation: toast-in 300ms var(--ease-ios) both;
   max-width: 100%;
+  text-align: center;
 }
 .toast[data-kind='error'] {
   background: var(--danger);
   color: #fff;
+}
+.toast[data-leaving='true'] {
+  animation: toast-out 200ms var(--ease-ios) both;
+  pointer-events: none;
 }
 @keyframes toast-in {
   from {
@@ -900,6 +970,12 @@ button.chip:active {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
   }
 }
 
@@ -937,6 +1013,8 @@ button.chip:active {
 .field__box:focus-within {
   border-color: var(--hairline-strong);
   background: var(--surface-2);
+  outline: 2px solid var(--live);
+  outline-offset: 2px;
 }
 .field__box input,
 .field__box textarea {
@@ -944,7 +1022,8 @@ button.chip:active {
   min-width: 0;
   background: transparent;
   border: 0;
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
   font-size: 15px;
   line-height: 21px;
   padding: 12px 0;
@@ -983,13 +1062,16 @@ button.chip:active {
   padding: 10px 16px;
   text-align: left;
   position: relative;
-  transition: background-color var(--dur-1) var(--ease);
+  transition:
+    background-color var(--dur-1) var(--ease),
+    transform 140ms var(--ease-out);
 }
 .row-tap:hover {
   background: var(--surface-hover);
 }
 .row-tap:active {
   background: var(--surface-press);
+  transform: scale(0.99);
 }
 .row-tap + .row-tap::before,
 .group > .row-tap + .row-tap::before,
@@ -1054,4 +1136,11 @@ button.chip:active {
   line-height: 17px;
   color: var(--text-2);
   margin-top: 2px;
+}
+
+/* Local reduced-motion guard (mirrors the global one in base.css for per-file audits). */
+@media (prefers-reduced-motion: reduce) {
+  .round-ctl__ring {
+    animation: none;
+  }
 }

@@ -1,4 +1,4 @@
-import { Menu } from './overlays';
+import { MenuHost } from './overlays';
 import { useI18n } from '../i18n';
 import type { RoutingMode } from '@shared/types';
 
@@ -12,32 +12,30 @@ export function routingModeLabel(t: ReturnType<typeof useI18n>['t'], mode: Routi
 
 /** Popover with the four routing modes; the active one gets a check mark. */
 export function RoutingModeMenu({
-  x,
-  y,
+  menu,
   align,
   value,
   onPick,
   onClose,
 }: {
-  x: number;
-  y: number;
+  menu: { x: number; y: number } | null;
   align?: 'start' | 'end';
   value: RoutingMode;
   onPick: (mode: RoutingMode) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  return (
-    <Menu
-      x={x}
-      y={y}
-      align={align}
-      onClose={onClose}
-      items={ROUTING_MODES.map((m) => ({
-        label: routingModeLabel(t, m),
-        checked: value === m,
-        onSelect: () => onPick(m),
-      }))}
-    />
-  );
+  const spec = menu
+    ? {
+        x: menu.x,
+        y: menu.y,
+        align,
+        items: ROUTING_MODES.map((m) => ({
+          label: routingModeLabel(t, m),
+          checked: value === m,
+          onSelect: () => onPick(m),
+        })),
+      }
+    : null;
+  return <MenuHost menu={spec} onClose={onClose} />;
 }

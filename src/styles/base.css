@@ -117,18 +117,11 @@ svg {
   top: 13px;
   display: flex;
   align-items: center;
-  gap: 7px;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--text-2);
   pointer-events: none;
-}
-
-.titlebar__mark {
-  width: 14px;
-  height: 14px;
-  color: var(--live);
 }
 
 /* The "Авто" chip sits on the vertical axis of the connect button (which is centred
@@ -213,6 +206,29 @@ svg {
   color: var(--text-2);
 }
 
+.tabbar__pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: 52px;
+  height: 28px;
+  border-radius: var(--r-full);
+  background: var(--invert-bg);
+  pointer-events: none;
+  will-change: transform;
+}
+.tabbar__pill--animated {
+  transition:
+    transform 320ms var(--ease-ios),
+    background-color var(--dur-3) var(--ease);
+}
+
+.tabbar__item {
+  position: relative;
+  z-index: 1;
+}
+
 .tabbar__icon {
   display: flex;
   align-items: center;
@@ -221,13 +237,12 @@ svg {
   height: 28px;
   border-radius: var(--r-full);
   transition:
-    background-color var(--dur-3) var(--ease),
     color var(--dur-3) var(--ease),
     transform var(--dur-2) var(--ease);
 }
 
 .tabbar__item:active .tabbar__icon {
-  transform: scale(0.94);
+  transform: scale(0.9);
 }
 
 .tabbar__item[aria-selected='true'] {
@@ -236,7 +251,6 @@ svg {
 }
 
 .tabbar__item[aria-selected='true'] .tabbar__icon {
-  background: var(--invert-bg);
   color: var(--invert-fg);
 }
 
@@ -421,13 +435,12 @@ svg {
 }
 
 .section-title {
-  font-size: var(--fs-caption);
-  line-height: var(--lh-caption);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-3);
-  padding: 0 var(--sp-4);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 620;
+  letter-spacing: 0;
+  color: var(--text-2);
+  padding: 0 6px;
   margin: var(--sp-6) 0 var(--sp-2);
 }
 
@@ -489,8 +502,10 @@ svg {
   }
 }
 
+/* Push screens: fallback entrance when View Transitions are unavailable. With VT support the
+   browser snapshots the committed screen, so an opacity-0 starting frame would blank the slide. */
 .screen-enter {
-  animation: screen-enter var(--dur-3) var(--ease) both;
+  animation: screen-enter 260ms var(--ease-out) both;
 }
 @keyframes screen-enter {
   from {
@@ -502,14 +517,18 @@ svg {
     transform: none;
   }
 }
-
-.push-enter {
-  animation: push-enter var(--dur-3) var(--ease) both;
+.vt-supported .screen-enter {
+  animation: none;
 }
-@keyframes push-enter {
+
+/* Sibling tab switches: calm cross-dissolve with a tiny depth breath (never a horizontal slide). */
+.tab-enter {
+  animation: tab-in 240ms var(--ease-silk) both;
+}
+@keyframes tab-in {
   from {
-    opacity: 0.4;
-    transform: translateX(18px);
+    opacity: 0;
+    transform: scale(0.992) translateY(4px);
   }
   to {
     opacity: 1;
@@ -517,13 +536,137 @@ svg {
   }
 }
 
+/* ---------- iOS-style stack navigation via same-document View Transitions ---------- */
+
+.app {
+  view-transition-name: detent-app;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+/* The live DOM underneath stays interactive while the snapshots animate, so quick taps during
+   a push/pop are never swallowed. */
+::view-transition-group(detent-app) {
+  animation: none;
+}
+
+:root[data-vt='push']::view-transition-old(detent-app),
+:root[data-vt='push']::view-transition-new(detent-app),
+:root[data-vt='pop']::view-transition-old(detent-app),
+:root[data-vt='pop']::view-transition-new(detent-app),
+:root[data-vt='fade']::view-transition-old(detent-app),
+:root[data-vt='fade']::view-transition-new(detent-app) {
+  mix-blend-mode: normal;
+}
+
+:root[data-vt='push']::view-transition-old(detent-app) {
+  z-index: 1;
+  animation: vt-push-old 420ms var(--ease-ios) both;
+}
+:root[data-vt='push']::view-transition-new(detent-app) {
+  z-index: 2;
+  animation: vt-push-new 420ms var(--ease-ios) both;
+}
+@keyframes vt-push-old {
+  to {
+    transform: translateX(-30%);
+    filter: brightness(0.72);
+  }
+}
+@keyframes vt-push-new {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+:root[data-vt='pop']::view-transition-old(detent-app) {
+  z-index: 2;
+  animation: vt-pop-old 340ms var(--ease-ios) both;
+}
+:root[data-vt='pop']::view-transition-new(detent-app) {
+  z-index: 1;
+  animation: vt-pop-new 340ms var(--ease-ios) both;
+}
+@keyframes vt-pop-old {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes vt-pop-new {
+  from {
+    transform: translateX(-30%);
+    filter: brightness(0.72);
+  }
+}
+
+/* Reduced motion: no travel, only a short cross-fade. */
+:root[data-vt='fade']::view-transition-old(detent-app) {
+  z-index: 1;
+  animation: vt-fade-out 150ms ease both;
+}
+:root[data-vt='fade']::view-transition-new(detent-app) {
+  z-index: 2;
+  animation: vt-fade-in 150ms ease both;
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fade-in,
-  .screen-enter,
-  .push-enter {
+  .screen-enter {
     animation: none;
   }
-  * {
-    transition-duration: 1ms !important;
+  .tab-enter {
+    animation: tab-fade 150ms ease both;
+  }
+  @keyframes tab-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .tabbar__pill--animated {
+    transition: none;
+  }
+  /* Spatial travel (slide/scale/peel) becomes a calm 150 ms cross-fade. */
+  .sheet,
+  .menu,
+  .dialog,
+  .toast {
+    animation: fade-in 150ms ease both !important;
+  }
+  .sheet[data-dragging='true'] {
+    animation: none !important;
+  }
+  .sheet[data-closing='true'],
+  .menu--closing,
+  .dialog-wrap[data-closing='true'] .dialog,
+  .toast[data-leaving='true'] {
+    animation: fade-out 150ms ease both !important;
+  }
+  .srv-collapse,
+  .round-ctl__ring {
+    animation: none !important;
+  }
+  .round-ctl__orb {
+    transition-duration: 150ms !important;
   }
 }
