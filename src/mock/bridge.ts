@@ -15,7 +15,7 @@ import type {
   TrafficState,
   TunnelSnapshot,
 } from '@shared/types';
-import { DEFAULT_SETTINGS } from '@shared/types';
+import { DEFAULT_SETTINGS, normalizeAccent } from '@shared/types';
 
 function makeOutbound(type: ServerProfile['type'], host: string, port: number) {
   return { type, server: host, server_port: port } as Record<string, unknown>;
@@ -206,7 +206,8 @@ export function createMockBridge(): DetentBridge {
     lastServerId: params.get('server') ?? 'de-1',
     buttonPlacement: params.get('placement') === 'thumb' ? 'thumb' : 'top',
     theme: params.get('theme') === 'light' ? 'light' : 'dark',
-    greenAccent: params.get('green') !== '0',
+    accentColor: normalizeAccent(params.get('accent'), params.get('green') !== '0'),
+    greenAccent: params.get('accent') ? params.get('accent') !== 'mono' : params.get('green') !== '0',
     failover: params.get('failover') !== '0',
     showInspector: params.get('inspector') !== '0',
     language: params.get('lang') === 'en' ? 'en' : params.get('lang') === 'ru' ? 'ru' : 'system',
@@ -469,7 +470,13 @@ export function createMockBridge(): DetentBridge {
           return { ok: true, data: { added: 2, skipped: 0 } };
         }
         case 'updateSettings': {
-          settings = { ...settings, ...cmd.patch };
+          const patch = { ...cmd.patch } as Partial<AppSettings>;
+          if (patch.greenAccent !== undefined && patch.accentColor === undefined) {
+            patch.accentColor = patch.greenAccent ? 'green' : 'mono';
+          }
+          settings = { ...settings, ...patch };
+          settings.accentColor = normalizeAccent(settings.accentColor, settings.greenAccent);
+          settings.greenAccent = settings.accentColor !== 'mono';
           emitData();
           snapshot = { ...snapshot, failoverEnabled: settings.failover, connectionMode: settings.connectionMode };
           emitSnap();

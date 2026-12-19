@@ -19,7 +19,18 @@ import {
 import { createMockBridge } from '../mock/bridge';
 
 export type Tab = 'home' | 'stats' | 'settings';
-export type Pushed = null | 'servers' | 'rules' | 'logs';
+export type Pushed =
+  | null
+  | 'servers'
+  | 'rules'
+  | 'logs'
+  | 'apps'
+  | 'settings-connection'
+  | 'settings-routing'
+  | 'settings-appearance'
+  | 'settings-app'
+  | 'settings-data'
+  | 'settings-about';
 
 export interface ToastItem {
   id: number;

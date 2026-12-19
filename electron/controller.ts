@@ -454,6 +454,10 @@ export class AppController extends EventEmitter implements EngineHost {
     const prev = this.store.dataRef.settings;
     const candidate: Partial<AppSettings> = { ...prev, ...patch };
     if (patch.rulesConfig) candidate.rulesConfig = { ...prev.rulesConfig, ...patch.rulesConfig };
+    // Backward compatibility: old callers/backups set the boolean greenAccent instead of accentColor.
+    if (patch.greenAccent !== undefined && patch.accentColor === undefined) {
+      candidate.accentColor = patch.greenAccent ? 'green' : 'mono';
+    }
     const next = sanitizeSettings(candidate);
     const modeChanged = next.connectionMode !== prev.connectionMode;
     const routingChanged = next.routingMode !== prev.routingMode;

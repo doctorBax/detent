@@ -10,6 +10,7 @@
 import {
   MAX_UPDATE_INTERVAL_MIN,
   DEFAULT_SETTINGS,
+  normalizeAccent,
   normalizeAppRules,
   normalizeRuleToggles,
   normalizeSubRouteRules,
@@ -144,10 +145,11 @@ function sanitizeSettings(input: (Partial<AppSettings> & { selectedId?: unknown 
   s.appRules = normalizeAppRules(src.appRules);
   s.killSwitch = !!src.killSwitch;
   s.autoReconnect = src.autoReconnect !== false;
+  s.accentColor = normalizeAccent((src as Partial<AppSettings>).accentColor, (src as Partial<AppSettings>).greenAccent);
   // The previous Android UI stored the selection under `selectedId`; migrate it.
   if (typeof src.selectedId === 'string' && !src.lastServerId) s.lastServerId = src.selectedId;
   s.lastServerId = typeof s.lastServerId === 'string' ? s.lastServerId : null;
-  s.greenAccent = src.greenAccent !== false;
+  s.greenAccent = s.accentColor !== 'mono';
   s.failover = src.failover !== false;
   s.showInspector = src.showInspector !== false;
   // Android-only transport: VpnService is always a TUN; there is no tray or OS autostart.
@@ -1647,6 +1649,9 @@ export function createAndroidBridge(): DetentBridge {
     const next = sanitizeSettings({
       ...prev,
       ...patch,
+      ...(patch.greenAccent !== undefined && patch.accentColor === undefined
+        ? { accentColor: patch.greenAccent ? 'green' : 'mono' }
+        : {}),
       ...(patch.rulesConfig ? { rulesConfig: { ...prev.rulesConfig, ...patch.rulesConfig } } : {}),
       connectionMode: 'tun',
       lastServerId: 'lastServerId' in patch ? patch.lastServerId ?? null : prev.lastServerId,

@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
 import { AddServerSheet } from './screens/AddServerSheet';
+import { AppsScreen } from './screens/AppsScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LogsScreen } from './screens/LogsScreen';
 import { RulesScreen } from './screens/RulesScreen';
 import { ServersScreen } from './screens/ServersScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import {
+  SettingsAbout,
+  SettingsApp,
+  SettingsAppearance,
+  SettingsConnection,
+  SettingsData,
+  SettingsRouting,
+} from './screens/SettingsSections';
 import { StatsScreen } from './screens/StatsScreen';
 import { TabBar } from './components/controls';
 import { Icon, DetentMark } from './components/Icon';
@@ -106,7 +115,14 @@ function Shell() {
         <div className="layout__main">
           {pushed === 'servers' && <ServersScreen />}
           {pushed === 'rules' && <RulesScreen />}
+          {pushed === 'apps' && <AppsScreen />}
           {pushed === 'logs' && <LogsScreen />}
+          {pushed === 'settings-connection' && <SettingsConnection />}
+          {pushed === 'settings-routing' && <SettingsRouting />}
+          {pushed === 'settings-appearance' && <SettingsAppearance />}
+          {pushed === 'settings-app' && <SettingsApp />}
+          {pushed === 'settings-data' && <SettingsData />}
+          {pushed === 'settings-about' && <SettingsAbout />}
           {!pushed && tab === 'home' && <HomeScreen />}
           {!pushed && tab === 'stats' && <StatsScreen />}
           {!pushed && tab === 'settings' && <SettingsScreen />}
@@ -138,11 +154,13 @@ export function App() {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
-    root.dataset.greenAccent = String(settings.greenAccent);
+    root.dataset.accent = settings.accentColor;
+    // Legacy mirror for old scripts/tests; the UI itself reads data-accent.
+    root.dataset.greenAccent = String(settings.accentColor !== 'mono');
     root.lang = lang;
     root.classList.toggle('is-electron', !isMock && ready);
     void store.command({ type: 'windowTheme', theme });
-  }, [theme, settings.greenAccent, lang, isMock, ready]);
+  }, [theme, settings.accentColor, lang, isMock, ready]);
 
   return (
     <I18nProvider lang={lang}>

@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 
 export type IconName =
   | 'home'
@@ -213,11 +213,32 @@ export function Icon({ name, size = 22, stroke = 1.7, className, style, filled }
   );
 }
 
-/** The Detent logo: a green hollow triangle (color comes from the parent via `currentColor`). */
+/** The Detent logo: a glossy green orb (the app icon in miniature). */
 export function DetentMark({ size = 16, className, style }: { size?: number; className?: string; style?: CSSProperties }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const body = `orb-body-${uid}`;
+  const clip = `orb-clip-${uid}`;
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
-      <path d="M 12 4.9 L 19.4 18.4 L 4.6 18.4 Z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className={className} style={style} aria-hidden="true">
+      <defs>
+        <radialGradient id={body} cx="46%" cy="34%" r="72%">
+          <stop offset="0%" stopColor="#9be0aa" />
+          <stop offset="22%" stopColor="#3cb359" />
+          <stop offset="52%" stopColor="#0a7a2f" />
+          <stop offset="84%" stopColor="#03481b" />
+          <stop offset="100%" stopColor="#01290f" />
+        </radialGradient>
+        <clipPath id={clip}>
+          <circle cx="32" cy="32" r="29" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clip})`}>
+        <circle cx="32" cy="32" r="29" fill={`url(#${body})`} />
+        <ellipse cx="32" cy="17" rx="19" ry="8" fill="#eef9ef" opacity="0.55" />
+        <ellipse cx="27" cy="13.5" rx="8" ry="3" fill="#ffffff" opacity="0.8" />
+        <ellipse cx="32" cy="51" rx="17" ry="8" fill="#4a9e6a" opacity="0.32" />
+        <circle cx="32" cy="32" r="29" stroke="#001208" strokeOpacity="0.55" strokeWidth="4" />
+      </g>
     </svg>
   );
 }

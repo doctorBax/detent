@@ -1059,8 +1059,18 @@
 .settings__title {
   margin: 0 0 16px;
 }
-.settings .section-title {
+.settings .section-title,
+.settings-push .section-title {
   padding: 0 6px;
+}
+.settings__inner > .group + .group {
+  margin-top: 12px;
+}
+.settings-push .push__scroll {
+  padding-top: 4px;
+}
+.settings-push .push__actions {
+  min-width: 44px;
 }
 .settings__footer {
   text-align: center;
@@ -1068,6 +1078,88 @@
   color: var(--text-3);
   margin-top: 26px;
   letter-spacing: 0.02em;
+}
+
+/* Accent palette picker (Settings → Appearance) */
+.accent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+}
+.accent-swatch {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  flex: none;
+}
+.accent-swatch__dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.92) 0 10%, rgba(255, 255, 255, 0.28) 22%, rgba(255, 255, 255, 0) 42%),
+    var(--swatch, #30d158);
+  box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.28);
+  transition:
+    transform var(--dur-1) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
+}
+.accent-swatch:active .accent-swatch__dot {
+  transform: scale(0.92);
+}
+.accent-swatch[aria-checked='true'] .accent-swatch__dot {
+  box-shadow:
+    inset 0 -2px 4px rgba(0, 0, 0, 0.28),
+    0 0 0 2px var(--surface-1),
+    0 0 0 4px var(--text);
+}
+.accent-name {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-2);
+  text-align: center;
+  margin-top: -2px;
+}
+.accent-swatch[data-swatch='green'] {
+  --swatch: #30d158;
+}
+.accent-swatch[data-swatch='blue'] {
+  --swatch: #3f9eff;
+}
+.accent-swatch[data-swatch='cyan'] {
+  --swatch: #32d0df;
+}
+.accent-swatch[data-swatch='amber'] {
+  --swatch: #ffb02e;
+}
+.accent-swatch[data-swatch='pink'] {
+  --swatch: #ff6fa5;
+}
+.accent-swatch[data-swatch='mono'] {
+  --swatch: #e8e8ec;
+}
+:root[data-theme='light'] .accent-swatch[data-swatch='green'] {
+  --swatch: #1f8a3e;
+}
+:root[data-theme='light'] .accent-swatch[data-swatch='blue'] {
+  --swatch: #1565c0;
+}
+:root[data-theme='light'] .accent-swatch[data-swatch='cyan'] {
+  --swatch: #0b7f8a;
+}
+:root[data-theme='light'] .accent-swatch[data-swatch='amber'] {
+  --swatch: #b25e00;
+}
+:root[data-theme='light'] .accent-swatch[data-swatch='pink'] {
+  --swatch: #c2185b;
+}
+:root[data-theme='light'] .accent-swatch[data-swatch='mono'] {
+  --swatch: #18181b;
 }
 
 /* ---------- Rules ---------- */

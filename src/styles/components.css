@@ -174,10 +174,7 @@ button.chip:active {
   transition: transform var(--dur-3) var(--ease);
 }
 .switch[aria-checked='true'] {
-  background: #30d158;
-}
-:root[data-theme='light'] .switch[aria-checked='true'] {
-  background: #34c759;
+  background: var(--live);
 }
 .switch[aria-checked='true']::after {
   transform: translateX(18px);
@@ -1019,6 +1016,13 @@ button.chip:active {
 .row-tap__chev {
   color: var(--text-3);
   flex: none;
+}
+.row-tap__check {
+  color: var(--live);
+  flex: none;
+}
+.row-tap[disabled] {
+  opacity: 0.55;
 }
 
 .setting-block {

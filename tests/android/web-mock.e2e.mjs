@@ -157,6 +157,12 @@ const txt = async (sel) => (await page.locator(sel).first().innerText()).trim();
 const click = (sel) => page.locator(sel).first().click();
 const seg = (label) => page.locator('.segmented__item').filter({ hasText: new RegExp('^' + label + '$') });
 const tab = (i) => page.locator('.tabbar__item').nth(i);
+const back = () => click('.push__back');
+const openSection = async (label) => {
+  await page.locator('.settings .row-tap').filter({ hasText: label }).first().click();
+  await page.waitForSelector('.push__title');
+};
+const routingOption = (i) => page.locator('.row-tap[role="radio"]').nth(i);
 async function waitFor(fn, label, timeout = 5000) {
   const t0 = Date.now();
   for (;;) {
@@ -175,15 +181,15 @@ try {
   await page.goto(URL_BASE);
   await page.waitForSelector('.home__inner--empty');
 
-  await step('1. Android runs the desktop UI: empty Home, titlebar brand mark (▲ green triangle), 3 tabs', async () => {
+  await step('1. Android runs the desktop UI: empty Home, titlebar brand mark (green orb), 3 tabs', async () => {
     assert((await txt('.empty__title')) === 'Нет серверов', 'empty title');
     const tabs = await page.locator('.tabbar__item').allInnerTexts();
     assert(tabs.map((s) => s.trim()).join('|') === 'Главная|Статистика|Настройки', `tabs: ${tabs.join('|')}`);
     assert((await page.locator('.titlebar__brand').innerText()).trim() === 'detent', 'titlebar brand');
-    const mark = await page.locator('.titlebar__mark path').getAttribute('d');
-    assert(mark === 'M 12 4.9 L 19.4 18.4 L 4.6 18.4 Z', `upright triangle mark: ${mark}`);
-    const markColor = await page.evaluate(() => getComputedStyle(document.querySelector('.titlebar__mark')).color);
-    assert(markColor === 'rgb(48, 209, 88)', `mark is green: ${markColor}`);
+    const markHtml = await page.locator('.titlebar__mark').innerHTML();
+    assert(markHtml.includes('orb-body-') && (await page.locator('.titlebar__mark g circle').count()) >= 2, 'orb mark rendered');
+    const markFill = await page.locator('.titlebar__mark g circle').first().getAttribute('fill');
+    assert(markFill && markFill.startsWith('url(#orb-body-'), `orb body gradient fill: ${markFill}`);
     assert((await page.evaluate(() => window.__detentPlatform)) === 'android', 'platform marker set');
     assert((await page.locator('.titlebar__auto').count()) === 1, 'failover auto chip on titlebar');
   });
@@ -365,35 +371,61 @@ try {
     await page.evaluate(() => { window.__test.probeStepMs = 20; });
   });
 
-  await step('7. settings match desktop (desktop-only rows hidden on Android): switches, theme, placement "Снизу", accent, EN/RU, rules, logs', async () => {
+  await step('7. settings sections (desktop-only rows hidden on Android): connection switches, routing modes, accent palette, theme, placement, EN/RU, rules, logs', async () => {
     await click('.push__back');
     await page.waitForSelector('.round-ctl');
     await tab(2).click();
     await page.waitForSelector('.settings__title');
     assert((await txt('.settings__title')) === 'Настройки', 'settings title');
-    const body = await txt('.settings');
-    assert(!body.includes('Системный прокси') && !body.includes('Запускать при входе') && !body.includes('Сворачивать в трей'), 'desktop-only rows hidden on Android');
-    assert((await page.locator('.row-tap .switch').count()) === 5, 'five setting switches (failover, kill switch, auto-reconnect, inspector, accent)');
-    // kill switch + auto-reconnect switches persist
+    const rootBody = await txt('.settings');
+    assert(!rootBody.includes('Системный прокси') && !rootBody.includes('Запускать при входе') && !rootBody.includes('Сворачивать в трей') && !rootBody.includes('Приложение'), 'desktop-only sections/rows hidden on Android');
+    assert((await page.locator('.settings .row-tap').count()) === 5, 'five settings sections on Android (no Application)');
+    assert((await page.locator('.settings .row-tap .switch').count()) === 0, 'root settings has no switches');
+    // Connection section: kill switch, auto-reconnect, failover, inspector
+    await openSection('Подключение');
+    assert((await txt('.push__title')) === 'Подключение', 'connection section open');
+    assert((await page.locator('.row-tap .switch').count()) === 4, 'four connection switches (kill switch, auto-reconnect, failover, inspector)');
+    assert((await page.locator('.settings-push .segmented').count()) === 0, 'no proxy/TUN mode segment on Android');
     await page.locator('.switch[aria-label="Kill switch"]').click();
     await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.killSwitch)) === true, 'killSwitch persisted true');
     await page.locator('.switch[aria-label="Авто-переподключение"]').click();
     await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.autoReconnect)) === false, 'autoReconnect persisted false');
     await page.locator('.switch[aria-label="Авто-переподключение"]').click();
     await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.autoReconnect)) === true, 'autoReconnect restored true');
-    const segs = (await page.locator('.settings .segmented').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
-    assert(segs[0] === 'Сверху Снизу', `placement labels: ${segs[0]}`);
-    assert(segs[1] === 'Авто Тёмная Светлая', `theme labels: ${segs[1]}`);
+    await back();
+    await page.waitForSelector('.settings__title');
+    // Routing section: four mode rows, active check, no Applications row on Android
+    await openSection('Маршрутизация');
+    assert((await txt('.push__title')) === 'Маршрутизация', 'routing section open');
+    assert((await page.locator('.row-tap[role="radio"]').count()) === 4, 'four routing modes');
+    const modeLabels = (await page.locator('.row-tap[role="radio"] .row-tap__label').allInnerTexts()).map((s) => s.split('\n')[0].trim());
+    assert(modeLabels.join('|') === 'Умный|Весь трафик|По правилам|Из подписки', 'routing mode labels: ' + modeLabels.join('|'));
+    assert((await routingOption(0).getAttribute('aria-checked')) === 'true', 'smart checked by default');
+    assert(!(await txt('.settings-push')).includes('Приложения'), 'Applications row hidden on Android');
+    await back();
+    await page.waitForSelector('.settings__title');
+    // Appearance section: theme, accent palette, placement, language
+    await openSection('Внешний вид');
+    assert((await txt('.push__title')) === 'Внешний вид', 'appearance section open');
+    const segs = (await page.locator('.settings-push .segmented').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
+    assert(segs[0] === 'Авто Тёмная Светлая', `theme labels: ${segs[0]}`);
+    assert(segs[1] === 'Сверху Снизу', `placement labels: ${segs[1]}`);
     assert(segs[2] === 'Система RU EN', `language labels: ${segs[2]}`);
-    assert((await txt('.settings')).includes('data/user/0/com.detent.app/files'), 'data dir shown');
-    // green accent
-    const invOn = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--invert-bg').trim());
-    assert(invOn === '#30d158', `invert-bg with green accent on: ${invOn}`);
-    await page.locator('.switch[aria-label="Зелёный акцент при подключении"]').click();
-    await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.greenAccent)) === 'false', 'green accent off');
-    assert((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--invert-bg').trim())) === '#f5f5f7', 'invert-bg with accent off');
-    await page.locator('.switch[aria-label="Зелёный акцент при подключении"]').click();
-    await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.greenAccent)) === 'true', 'green accent on again');
+    assert((await page.locator('.accent-swatch').count()) === 6, 'six accent swatches');
+    // accent palette: green → blue → mono → green
+    const invBg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--invert-bg').trim());
+    assert((await invBg()) === '#30d158', `invert-bg green: ${await invBg()}`);
+    await page.locator('.accent-swatch[data-swatch="blue"]').click();
+    await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'blue', 'accent blue applied');
+    assert((await invBg()) === '#3f9eff', `invert-bg blue: ${await invBg()}`);
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.accentColor)) === 'blue', 'accentColor blue persisted');
+    await page.locator('.accent-swatch[data-swatch="mono"]').click();
+    await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'mono', 'accent mono applied');
+    assert((await invBg()) === '#f5f5f7', `invert-bg mono: ${await invBg()}`);
+    assert((await page.evaluate(() => document.documentElement.dataset.greenAccent)) === 'false', 'legacy greenAccent mirror false for mono');
+    await page.locator('.accent-swatch[data-swatch="green"]').click();
+    await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'green', 'accent green applied');
+    assert((await invBg()) === '#30d158', 'invert-bg back to green');
     // theme light
     await seg('Светлая').click();
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.theme)) === 'light', 'light theme applied');
@@ -403,6 +435,8 @@ try {
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'dark theme restored');
     // placement thumb → Home shows capsule at the bottom
     await seg('Снизу').click();
+    await back();
+    await page.waitForSelector('.settings__title');
     await tab(0).click();
     await page.waitForSelector('.home--thumb .capsule-ctl');
     assert((await page.locator('.round-ctl').count()) === 0, 'no round control in thumb layout');
@@ -437,19 +471,32 @@ try {
     await page.evaluate(() => { window.__test.vpnStopDelayMs = 25; });
     await tab(2).click();
     await page.waitForSelector('.settings__title');
+    await openSection('Внешний вид');
     await seg('Сверху').click();
+    await back();
+    await page.waitForSelector('.settings__title');
     await tab(0).click();
     await page.waitForSelector('.home .round-ctl');
     // English + back to Russian
     await tab(2).click();
     await page.waitForSelector('.settings__title');
+    await openSection('Внешний вид');
     await seg('EN').click();
+    await waitFor(async () => (await txt('.push__title')) === 'Appearance', 'english section title');
+    await back();
     await waitFor(async () => (await txt('.settings__title')) === 'Settings', 'english title');
     const tabsEn = (await page.locator('.tabbar__item').allInnerTexts()).map((s) => s.trim());
     assert(tabsEn.join('|') === 'Home|Statistics|Settings', `english tabs: ${tabsEn.join('|')}`);
+    const sectionsEn = (await page.locator('.settings .row-tap__label').allInnerTexts()).map((s) => s.trim());
+    assert(sectionsEn.join('|') === 'Connection|Routing|Appearance|Data & diagnostics|About', 'english sections: ' + sectionsEn.join('|'));
+    await page.locator('.settings .row-tap').filter({ hasText: 'Appearance' }).click();
+    await page.waitForSelector('.push__title');
     await seg('RU').click();
-    await waitFor(async () => (await txt('.settings__title')) === 'Настройки', 'russian title');
-    // rules screen
+    await waitFor(async () => (await txt('.push__title')) === 'Внешний вид', 'russian section title');
+    await back();
+    await waitFor(async () => (await txt('.settings__title')) === 'Настройки', 'russian title restored');
+    // rules screen (Settings → Routing → Active rules)
+    await openSection('Маршрутизация');
     await page.locator('.row-tap').filter({ hasText: 'Активные правила' }).click();
     await page.waitForSelector('.push__title');
     assert((await txt('.push__title')) === 'Активные правила', 'rules screen');
@@ -475,13 +522,12 @@ try {
     assert(!(await page.locator('.rules-wrap').innerText()).includes('Наборы правил'), 'no rule sets in all-traffic mode');
     assert((await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.routingMode)) === 'all', 'routingMode=all persisted');
     await click('.push__back');
-    await page.waitForSelector('.settings__title');
-    const routingRow = page.locator('.row-tap').filter({ hasText: 'Маршрутизация' });
-    assert((await routingRow.count()) === 1 && (await routingRow.innerText()).includes('Весь трафик'), 'Settings row shows Весь трафик');
-    await routingRow.click();
-    await page.waitForSelector('.menu');
-    await page.locator('.menu__item').filter({ hasText: 'Умный' }).click();
-    await waitFor(async () => (await routingRow.innerText()).includes('Умный'), 'Settings row back to Умный');
+    await page.waitForSelector('.push__title');
+    assert((await txt('.push__title')) === 'Маршрутизация', 'back from rules → routing section');
+    assert((await routingOption(1).getAttribute('aria-checked')) === 'true', 'routing section reflects Весь трафик');
+    assert((await routingOption(1).locator('.row-tap__check').count()) === 1, 'check mark on active mode');
+    await routingOption(0).click();
+    await waitFor(async () => (await routingOption(0).getAttribute('aria-checked')) === 'true', 'routing section back to Умный');
     assert((await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.routingMode)) === 'smart', 'routingMode=smart restored');
     // rules mode exposes per-rule switches
     await page.locator('.row-tap').filter({ hasText: 'Активные правила' }).click();
@@ -509,12 +555,22 @@ try {
     await waitFor(async () => (await page.locator('.rules-mode__value').innerText()).trim() === 'Умный', 'mode back to Умный');
     await waitFor(async () => (await page.locator('.rule-row .switch').count()) === 0, 'smart has no rule switches');
     await click('.push__back');
+    await page.waitForSelector('.push__title');
+    assert((await txt('.push__title')) === 'Маршрутизация', 'back from rules → routing section again');
+    assert((await routingOption(0).getAttribute('aria-checked')) === 'true', 'routing section back on Умный');
+    await back();
     await page.waitForSelector('.settings__title');
-    // logs screen
+    // logs screen via Data & diagnostics
+    await openSection('Данные и диагностика');
+    assert((await txt('.push__title')) === 'Данные и диагностика', 'data section open');
+    assert((await txt('.settings-push')).includes('data/user/0/com.detent.app/files'), 'data dir shown');
     await page.locator('.row-tap').filter({ hasText: 'Журнал ядра' }).click();
     await page.waitForSelector('.push__title');
     await waitFor(async () => (await page.locator('.log-line').count()) >= 2, 'log lines from bridge');
     await click('.push__back');
+    await page.waitForSelector('.push__title');
+    assert((await txt('.push__title')) === 'Данные и диагностика', 'back from logs → data section');
+    await back();
     await page.waitForSelector('.settings__title');
   });
 
@@ -549,31 +605,41 @@ try {
     assert((await txt('.inspector .empty__title')) === 'Нет активных соединений', 'empty inspector state');
     // Inspector off → stats shows overview with footnote and no segmented switch.
     await tab(2).click();
+    await page.waitForSelector('.settings__title');
+    await openSection('Подключение');
     await page.waitForSelector('.switch[aria-label="Инспектор трафика"]');
     await page.locator('.switch[aria-label="Инспектор трафика"]').click();
+    await back();
+    await page.waitForSelector('.settings__title');
     await tab(1).click();
     await page.waitForSelector('.stats__cards');
     assert((await page.locator('.stats__head .segmented').count()) === 0, 'inspector tab hidden when disabled');
     assert((await txt('.stats-footnote')).includes('Инспектор скрыт'), 'hidden inspector note');
     await tab(2).click();
+    await page.waitForSelector('.settings__title');
+    await openSection('Подключение');
     await page.waitForSelector('.switch[aria-label="Инспектор трафика"]');
     await page.locator('.switch[aria-label="Инспектор трафика"]').click();
+    await back();
+    await page.waitForSelector('.settings__title');
     // changing routing while connected reloads the tunnel config (smart → all traffic → smart)
     const startsBefore = await page.evaluate(() => window.__test.vpnStarts.length);
-    await page.waitForSelector('.settings__title');
-    const routingRowLive = page.locator('.row-tap').filter({ hasText: 'Маршрутизация' });
-    await routingRowLive.click();
-    await page.locator('.menu__item').filter({ hasText: 'Весь трафик' }).click();
+    await openSection('Маршрутизация');
+    await routingOption(1).click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 1, 'vpnStart on routing change');
+    await back();
+    await page.waitForSelector('.settings__title');
     await tab(0).click();
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'reconnected (all traffic)');
     const cfgAllLive = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
     assert(!cfgAllLive.route.rule_set && cfgAllLive.route.final === 'proxy', 'all-traffic config applied live (no rule sets, final proxy)');
     await tab(2).click();
     await page.waitForSelector('.settings__title');
-    await routingRowLive.click();
-    await page.locator('.menu__item').filter({ hasText: 'Умный' }).click();
+    await openSection('Маршрутизация');
+    await routingOption(0).click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 2, 'vpnStart on routing change back');
+    await back();
+    await page.waitForSelector('.settings__title');
     await tab(0).click();
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'reconnected (smart)');
     const cfgSmartLive = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
@@ -581,10 +647,10 @@ try {
     // per-rule switches in rules mode reload the running tunnel config too
     await tab(2).click();
     await page.waitForSelector('.settings__title');
-    await routingRowLive.click();
-    await page.locator('.menu__item').filter({ hasText: 'По правилам' }).click();
+    await openSection('Маршрутизация');
+    await routingOption(2).click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 3, 'vpnStart on switching to rules mode');
-    await waitFor(async () => (await page.locator('.menu').count()) === 0, 'mode menu closed');
+    await waitFor(async () => (await routingOption(2).getAttribute('aria-checked')) === 'true', 'rules mode checked');
     const cfgRulesLive = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
     assert(Array.isArray(cfgRulesLive.route.rule_set) && cfgRulesLive.route.rule_set.length === 3, 'rules config has 3 rule sets');
     assert(cfgRulesLive.route.rules.some((x) => x.network === 'udp' && x.port === 443 && x.action === 'reject'), 'rules config blocks QUIC');
@@ -600,13 +666,13 @@ try {
     await page.locator('.rule-row').filter({ hasText: 'QUIC (UDP/443)' }).locator('.switch').click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 5, 'vpnStart on rule toggle back');
     await click('.push__back');
-    await page.waitForSelector('.settings__title');
-    await routingRowLive.click();
-    await page.locator('.menu__item').filter({ hasText: 'Умный' }).click();
+    await page.waitForSelector('.push__title');
+    assert((await txt('.push__title')) === 'Маршрутизация', 'back from rules → routing section');
+    await routingOption(0).click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 6, 'vpnStart on switching back to smart');
-    await waitFor(async () => (await page.locator('.menu').count()) === 0, 'mode menu closed');
-    const cfgSmartLive2 = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
-    assert(Array.isArray(cfgSmartLive2.route.rule_set) && cfgSmartLive2.route.rule_set.length === 3, 'smart config restored after live rules test');
+    await waitFor(async () => (await routingOption(0).getAttribute('aria-checked')) === 'true', 'smart checked after live rules test');
+    await back();
+    await page.waitForSelector('.settings__title');
     await tab(0).click();
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'reconnected (smart after rules test)');
     // auto-reconnect after a network switch while connected
@@ -685,6 +751,7 @@ try {
     await page.waitForSelector('.round-ctl');
     await tab(2).click();
     await page.waitForSelector('.settings__title');
+    await openSection('Данные и диагностика');
     await page.locator('.row-tap').filter({ hasText: 'Экспорт настроек и серверов' }).click();
     await waitFor(async () => (await page.locator('.toast').filter({ hasText: 'Резервная копия сохранена' }).count()) === 1, 'export toast');
     const exportedRaw = await page.evaluate(() => window.__test.clipboard);
@@ -702,6 +769,8 @@ try {
     await page.locator('.row-tap').filter({ hasText: 'Импорт из резервной копии' }).click();
     await waitFor(async () => (await page.locator('.toast').filter({ hasText: 'Данные импортированы' }).count()) === 1, 'import toast');
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.theme)) === 'light', 'imported theme applied');
+    await back();
+    await page.waitForSelector('.settings__title');
     await tab(0).click();
     await page.waitForSelector('.home--thumb .capsule-ctl');
     assert((await txt('.server-card__name')) === 'Берлин', 'imported selection');
@@ -738,6 +807,7 @@ try {
   await step('13. reset settings: confirm dialog, defaults restored, servers kept, theme/placement back to defaults', async () => {
     await tab(2).click();
     await page.waitForSelector('.settings__title');
+    await openSection('Данные и диагностика');
     await page.locator('.row-tap').filter({ hasText: 'Сбросить настройки' }).click();
     await page.waitForSelector('.dialog');
     assert((await txt('.dialog__msg')) === 'Сбросить все настройки к значениям по умолчанию?', 'reset confirm text');
@@ -749,11 +819,14 @@ try {
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')));
     const s = stored.settings;
     assert(s.theme === 'dark' && s.buttonPlacement === 'top' && s.language === 'system', `look settings reset: ${JSON.stringify(s)}`);
-    assert(s.failover === true && s.showInspector === true && s.greenAccent === true, 'switches reset');
+    assert(s.failover === true && s.showInspector === true && s.greenAccent === true && s.accentColor === 'green', 'switches and accent reset');
     assert(s.killSwitch === false && s.autoReconnect === true, 'new switches reset');
     assert(s.connectionMode === 'tun' && s.autoStart === false && s.closeToTray === false, 'platform settings forced');
     assert(stored.servers.length === 2 && stored.servers.some((x) => x.name.includes('Берлин')), 'servers kept after reset');
-    assert((await page.locator('.row-tap .switch').count()) === 5, 'android rows still desktop-only-free after reset');
+    await back();
+    await page.waitForSelector('.settings__title');
+    assert((await page.locator('.settings .row-tap').count()) === 5 && !(await txt('.settings')).includes('Приложение'), 'root still has no desktop-only sections after reset');
+    assert((await page.evaluate(() => document.documentElement.dataset.accent)) === 'green', 'accent reset to green');
     await tab(0).click();
     await page.waitForSelector('.home .round-ctl');
     assert((await txt('.server-card__name')) === 'Берлин', 'selection kept after reset');

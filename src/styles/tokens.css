@@ -109,14 +109,13 @@
   --hairline: rgba(255, 255, 255, 0.085);
   --hairline-strong: rgba(255, 255, 255, 0.16);
 
-  /* Inversion: the connected signal without colour */
-  --invert-bg: #f5f5f7;
-  --invert-fg: #0a0a0b;
-  --invert-sub: rgba(10, 10, 11, 0.55);
-
+  /* Connected signal: driven by the selected accent palette (green by default) */
   --live: #30d158;
   --live-soft: rgba(48, 209, 88, 0.14);
   --live-ink: #04140a;
+  --invert-bg: var(--live);
+  --invert-fg: var(--live-ink);
+  --invert-sub: rgba(0, 0, 0, 0.5);
   --warn: #ff9f0a;
   --warn-soft: rgba(255, 159, 10, 0.14);
   --danger: #ff453a;
@@ -158,13 +157,12 @@
   --hairline: rgba(0, 0, 0, 0.085);
   --hairline-strong: rgba(0, 0, 0, 0.16);
 
-  --invert-bg: #111113;
-  --invert-fg: #f7f7f8;
-  --invert-sub: rgba(247, 247, 248, 0.56);
-
   --live: #1f8a3e;
   --live-soft: rgba(31, 138, 62, 0.12);
   --live-ink: #ffffff;
+  --invert-bg: var(--live);
+  --invert-fg: var(--live-ink);
+  --invert-sub: rgba(255, 255, 255, 0.72);
   --warn: #b45309;
   --warn-soft: rgba(180, 83, 9, 0.12);
   --danger: #d70015;
@@ -187,15 +185,59 @@
   --ring: rgba(0, 0, 0, 0.5);
 }
 
-/* ---------- Green accent option (Settings → «Зелёный акцент при подключении») ---------- */
-:root[data-green-accent='true'] {
-  --invert-bg: var(--live);
-  --invert-fg: var(--live-ink);
-  --invert-sub: rgba(0, 0, 0, 0.5);
+/* ---------- Accent palettes (Settings → Внешний вид → Акцент) ---------- */
+/* Dark theme variants */
+:root[data-accent='blue'] {
+  --live: #3f9eff;
+  --live-soft: rgba(63, 158, 255, 0.16);
+  --live-ink: #03162b;
 }
-:root[data-theme='light'][data-green-accent='true'] {
-  --invert-fg: #ffffff;
-  --invert-sub: rgba(255, 255, 255, 0.72);
+:root[data-accent='cyan'] {
+  --live: #32d0df;
+  --live-soft: rgba(50, 208, 223, 0.15);
+  --live-ink: #031b1e;
+}
+:root[data-accent='amber'] {
+  --live: #ffb02e;
+  --live-soft: rgba(255, 176, 46, 0.16);
+  --live-ink: #1c1200;
+}
+:root[data-accent='pink'] {
+  --live: #ff6fa5;
+  --live-soft: rgba(255, 111, 165, 0.16);
+  --live-ink: #2a0714;
+}
+:root[data-accent='mono'] {
+  --live: #f5f5f7;
+  --live-soft: rgba(245, 245, 247, 0.14);
+  --live-ink: #0a0a0b;
+}
+
+/* Light theme variants (higher specificity so they win over the dark palette) */
+:root[data-theme='light'][data-accent='blue'] {
+  --live: #1565c0;
+  --live-soft: rgba(21, 101, 192, 0.12);
+  --live-ink: #ffffff;
+}
+:root[data-theme='light'][data-accent='cyan'] {
+  --live: #0b7f8a;
+  --live-soft: rgba(11, 127, 138, 0.12);
+  --live-ink: #ffffff;
+}
+:root[data-theme='light'][data-accent='amber'] {
+  --live: #b25e00;
+  --live-soft: rgba(178, 94, 0, 0.13);
+  --live-ink: #ffffff;
+}
+:root[data-theme='light'][data-accent='pink'] {
+  --live: #c2185b;
+  --live-soft: rgba(194, 24, 91, 0.12);
+  --live-ink: #ffffff;
+}
+:root[data-theme='light'][data-accent='mono'] {
+  --live: #111113;
+  --live-soft: rgba(17, 17, 19, 0.1);
+  --live-ink: #f7f7f8;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,10 +1,11 @@
-// Generates app + tray icons (PNG/ICO) from inline SVG using the installed Chrome via Playwright.
+// Generates app + tray icons (PNG/ICO) from a vector SVG using the installed Chrome via Playwright.
 // Output: resources/icons/{icon.ico, icon.png, 256x256.png, tray-light.*, tray-dark.*}
+//         public/favicon.png
 //         android/app/res/mipmap-*/ic_launcher[_round].png, drawable-xxxhdpi/ic_launcher_foreground.png
 //
-// Design — the Detent logo: a pure black tile with a green hollow (outline) triangle pointing up
-// (base horizontal at the bottom, apex in the middle of the top edge). Tray icons use the same
-// outlined triangle (live green on dark taskbars, darker green on light ones).
+// Design — the Detent orb: a glossy green glass sphere on a pure black field.
+// Desktop icons use a black rounded tile (transparent corners); Android's adaptive foreground
+// carries the orb alone (black background colour), slightly larger than the desktop proportion.
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -23,31 +24,190 @@ const OUT = path.resolve('resources/icons');
 const ANDROID_RES = path.resolve('android/app/res');
 mkdirSync(OUT, { recursive: true });
 
-const GREEN = '#30d158';
-const GREEN_DARK = '#1f8a3e';
+// ---------- Palettes ----------
 
-/** Hollow triangle between three points. */
-function triangle({ a, b, c, stroke, color }) {
-  return `<path d="M ${a[0]} ${a[1]} L ${b[0]} ${b[1]} L ${c[0]} ${c[1]} Z" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const PALETTES = {
+  green: {
+    body: [
+      ['0%', '#0a7a2f'],
+      ['32%', '#046a27'],
+      ['64%', '#035a22'],
+      ['86%', '#03471b'],
+      ['100%', '#01290f'],
+    ],
+    sheen: [
+      ['0%', '#f2faf1', 1],
+      ['10%', '#e4f3e4', 1],
+      ['20%', '#d0e9d2', 1],
+      ['32%', '#aed8b3', 1],
+      ['45%', '#82c08c', 1],
+      ['58%', '#559f67', 1],
+      ['72%', '#2d7d48', 1],
+      ['86%', '#0f612f', 1],
+      ['100%', '#075023', 0],
+    ],
+    glint: [
+      ['0%', '#fbfefb', 1],
+      ['20%', '#eef9ef', 1],
+      ['45%', '#d6eed9', 1],
+      ['70%', '#b8e1bf', 0.8],
+      ['100%', '#9bd2a5', 0],
+    ],
+    bounce: [
+      ['0%', '#2c7d49', 0],
+      ['30%', '#358854', 0.25],
+      ['60%', '#3f9460', 0.6],
+      ['85%', '#4a9e6a', 0.92],
+      ['100%', '#3c8a5c', 0.5],
+    ],
+    vignette: [
+      ['0%', '#001a0a', 0],
+      ['68%', '#001a0a', 0],
+      ['86%', '#00180a', 0.34],
+      ['96%', '#00150a', 0.72],
+      ['100%', '#001208', 0.9],
+    ],
+    seam: '#023d18',
+    rim: '#0a4020',
+  },
+  // Bright green for dark Windows taskbars (tray icon, no tile).
+  trayLight: {
+    body: [
+      ['0%', '#7bea96'],
+      ['32%', '#44d86c'],
+      ['64%', '#2cc356'],
+      ['86%', '#1ca844'],
+      ['100%', '#0e7a30'],
+    ],
+    sheen: [
+      ['0%', '#ffffff', 1],
+      ['12%', '#f2fff5', 1],
+      ['28%', '#d9fbe1', 1],
+      ['45%', '#b5f2c4', 1],
+      ['62%', '#8be2a3', 1],
+      ['78%', '#5fd080', 1],
+      ['100%', '#39b85f', 0],
+    ],
+    glint: [
+      ['0%', '#ffffff', 1],
+      ['25%', '#f4fff7', 1],
+      ['55%', '#dcfbe4', 0.85],
+      ['100%', '#c2f4d0', 0],
+    ],
+    bounce: [
+      ['0%', '#3fae60', 0],
+      ['40%', '#58c078', 0.3],
+      ['75%', '#7ad697', 0.75],
+      ['100%', '#96e4ae', 0.55],
+    ],
+    vignette: [
+      ['0%', '#00300f', 0],
+      ['68%', '#00300f', 0],
+      ['88%', '#00280d', 0.3],
+      ['100%', '#001e09', 0.78],
+    ],
+    seam: '#0b5a24',
+    rim: '#0c6a2c',
+  },
+  // Deeper green for light Windows taskbars.
+  trayDark: {
+    body: [
+      ['0%', '#3fb45c'],
+      ['32%', '#259a45'],
+      ['64%', '#1b883b'],
+      ['86%', '#147330'],
+      ['100%', '#0a5421'],
+    ],
+    sheen: [
+      ['0%', '#f4fff6', 1],
+      ['14%', '#e2f8e7', 1],
+      ['32%', '#c4eecd', 1],
+      ['50%', '#9ee0af', 1],
+      ['68%', '#72cd8a', 1],
+      ['84%', '#44b25f', 1],
+      ['100%', '#229443', 0],
+    ],
+    glint: [
+      ['0%', '#ffffff', 1],
+      ['30%', '#eefbf1', 1],
+      ['60%', '#cdeed5', 0.8],
+      ['100%', '#aee2bb', 0],
+    ],
+    bounce: [
+      ['0%', '#2b8f47', 0],
+      ['40%', '#3aa055', 0.3],
+      ['75%', '#4fb56a', 0.72],
+      ['100%', '#62c27a', 0.5],
+    ],
+    vignette: [
+      ['0%', '#001d09', 0],
+      ['68%', '#001d09', 0],
+      ['88%', '#001a08', 0.34],
+      ['100%', '#001507', 0.82],
+    ],
+    seam: '#064519',
+    rim: '#0a5220',
+  },
+};
+
+const stops = (list) => list.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('');
+
+/**
+ * Glossy orb in a 1024×1024 viewBox.
+ * `r` is the orb radius; `tile` paints the black rounded-square plate behind it.
+ */
+function orbSvg({ r = 348, tile = true, palette = PALETTES.green } = {}) {
+  const k = r / 348;
+  const f = (n) => Math.round(n * 100) / 100;
+  return `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="100%" height="100%">
+  <defs>
+    <radialGradient id="body" cx="50%" cy="58%" r="58%">
+      ${stops(palette.body)}
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      ${stops(palette.sheen)}
+    </linearGradient>
+    <linearGradient id="glint" x1="0" y1="0" x2="0" y2="1">
+      ${stops(palette.glint)}
+    </linearGradient>
+    <linearGradient id="bounce" x1="0" y1="0" x2="0" y2="1">
+      ${stops(palette.bounce)}
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="50%">
+      ${stops(palette.vignette)}
+    </radialGradient>
+    <clipPath id="sphereClip">
+      <circle cx="512" cy="512" r="${r}"/>
+    </clipPath>
+    <filter id="blurSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="${f(18 * k)}"/>
+    </filter>
+    <filter id="blurTiny" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="${f(7 * k)}"/>
+    </filter>
+  </defs>
+  ${tile ? '<rect width="1024" height="1024" rx="232" fill="#000000"/>' : ''}
+  <g clip-path="url(#sphereClip)">
+    <circle cx="512" cy="512" r="${r}" fill="url(#body)"/>
+    <ellipse cx="512" cy="${f(512 + 224 * k)}" rx="${f(214 * k)}" ry="${f(104 * k)}" fill="url(#bounce)" filter="url(#blurSoft)"/>
+    <ellipse cx="512" cy="${f(512 - 146 * k)}" rx="${f(306 * k)}" ry="${f(190 * k)}" fill="url(#sheen)" filter="url(#blurSoft)"/>
+    <ellipse cx="512" cy="${f(512 - 220 * k)}" rx="${f(198 * k)}" ry="${f(66 * k)}" fill="url(#glint)" filter="url(#blurTiny)"/>
+    <ellipse cx="512" cy="${f(512 + 54 * k)}" rx="${f(330 * k)}" ry="${f(60 * k)}" fill="${palette.seam}" opacity="0.22" filter="url(#blurSoft)"/>
+    <circle cx="512" cy="512" r="${r}" fill="url(#vignette)"/>
+  </g>
+  <circle cx="512" cy="512" r="${f(r - 2 * k)}" fill="none" stroke="${palette.rim}" stroke-width="${f(4 * k)}" opacity="0.7"/>
+</svg>`;
 }
 
-// Full-bleed rounded tile (Windows / legacy launcher icon).
-const APP_SVG = () => `
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="116" fill="#000000"/>
-  ${triangle({ a: [256, 140], b: [376, 356], c: [136, 356], stroke: 44, color: GREEN })}
-</svg>`;
-
-// Adaptive foreground layer (108dp canvas, motif inside the 66dp safe zone; background is black).
-const ANDROID_FG_SVG = `
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  ${triangle({ a: [256, 184], b: [328, 312], c: [184, 312], stroke: 30, color: GREEN })}
-</svg>`;
-
-const traySvg = (color) => `
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  ${triangle({ a: [256, 142], b: [392, 384], c: [120, 384], stroke: 60, color })}
-</svg>`;
+// Desktop icon: rounded black tile, orb at the original proportion (68% of the tile).
+const APP_SVG = () => orbSvg({ r: 348, tile: true });
+// Android legacy launcher mipmaps: same rounded tile, orb a touch larger.
+const ANDROID_LEGACY_SVG = () => orbSvg({ r: 372, tile: true });
+// Android adaptive foreground (108dp layer, visible 72dp): orb = 54dp → 75% of the visible area.
+const ANDROID_FG_SVG = () => orbSvg({ r: 256, tile: false });
+// Tray: orb only, filling the slot.
+const traySvg = (palette) => orbSvg({ r: 460, tile: false, palette });
 
 /** Pack PNG buffers into an ICO container (PNG-compressed entries, supported since Vista). */
 function buildIco(entries) {
@@ -78,7 +238,7 @@ const browser = await chromium.launch({ executablePath: CHROME, headless: true }
 
 async function render(svg, size) {
   const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
-  const html = `<html><body style="margin:0;background:transparent">${svg.replace('width="512" height="512"', `width="${size}" height="${size}"`)}</body></html>`;
+  const html = `<html><body style="margin:0;background:transparent"><div style="width:${size}px;height:${size}px">${svg}</div></body></html>`;
   await page.setContent(html);
   await page.waitForTimeout(60);
   const buf = await page.screenshot({ omitBackground: true, type: 'png', clip: { x: 0, y: 0, width: size, height: size } });
@@ -94,14 +254,24 @@ writeFileSync(path.join(OUT, 'icon.ico'), buildIco(appEntries));
 writeFileSync(path.join(OUT, 'icon.png'), await render(APP_SVG(), 512));
 writeFileSync(path.join(OUT, '256x256.png'), appEntries.find((e) => e.size === 256).png);
 
-// ---- Tray icons (light = bright green triangle for dark taskbar; dark = darker green for light taskbar) ----
+// Web favicon (also prevents the dev-server 404).
+const PUBLIC = path.resolve('public');
+mkdirSync(PUBLIC, { recursive: true });
+writeFileSync(path.join(PUBLIC, 'favicon.png'), await render(APP_SVG(), 64));
+
+// 1024 px preview for design review (not shipped).
+if (existsSync(path.resolve('research'))) {
+  writeFileSync(path.resolve('research/icon-preview.png'), await render(APP_SVG(), 1024));
+}
+
+// ---- Tray icons (light = bright orb for dark taskbar; dark = deeper orb for light taskbar) ----
 const traySizes = [16, 20, 24, 32, 40, 48];
-for (const [name, color] of [
-  ['tray-light', GREEN],
-  ['tray-dark', GREEN_DARK],
+for (const [name, palette] of [
+  ['tray-light', PALETTES.trayLight],
+  ['tray-dark', PALETTES.trayDark],
 ]) {
   const entries = [];
-  for (const s of traySizes) entries.push({ size: s, png: await render(traySvg(color), s) });
+  for (const s of traySizes) entries.push({ size: s, png: await render(traySvg(palette), s) });
   writeFileSync(path.join(OUT, `${name}.ico`), buildIco(entries));
   writeFileSync(path.join(OUT, `${name}.png`), entries.find((e) => e.size === 32).png);
 }
@@ -118,7 +288,7 @@ if (existsSync(path.dirname(ANDROID_RES))) {
   for (const [dpi, size] of densities) {
     const dir = path.join(ANDROID_RES, `mipmap-${dpi}`);
     mkdirSync(dir, { recursive: true });
-    const png = await render(APP_SVG(), size);
+    const png = await render(ANDROID_LEGACY_SVG(), size);
     writeFileSync(path.join(dir, 'ic_launcher.png'), png);
     // Pre-API-26 devices have no adaptive icons; roundIcon must also resolve there.
     writeFileSync(path.join(dir, 'ic_launcher_round.png'), png);
@@ -126,7 +296,7 @@ if (existsSync(path.dirname(ANDROID_RES))) {
   // 432 px at xxxhdpi = 108 dp (the adaptive-icon foreground layer size).
   const fgDir = path.join(ANDROID_RES, 'drawable-xxxhdpi');
   mkdirSync(fgDir, { recursive: true });
-  writeFileSync(path.join(fgDir, 'ic_launcher_foreground.png'), await render(ANDROID_FG_SVG, 432));
+  writeFileSync(path.join(fgDir, 'ic_launcher_foreground.png'), await render(ANDROID_FG_SVG(), 432));
   console.log('android icons written to', ANDROID_RES);
 }
 

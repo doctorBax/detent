@@ -54,9 +54,9 @@ export function LogsScreen() {
   return (
     <div className="push screen-enter">
       <div className="push__bar">
-        <button type="button" className="push__back" onClick={() => store.push(null)}>
+        <button type="button" className="push__back" onClick={() => store.push('settings-data')}>
           <Icon name="chevron-left" size={20} stroke={2} />
-          <span>{t('tab.settings')}</span>
+          <span>{t('settings.dataBack')}</span>
         </button>
         <div className="push__title">{t('logs.title')}</div>
         <div className="push__actions">

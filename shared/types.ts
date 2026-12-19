@@ -115,6 +115,16 @@ export function normalizeRuleToggles(input: Partial<RuleToggles> | null | undefi
   };
 }
 
+export type AccentColor = 'green' | 'blue' | 'cyan' | 'amber' | 'pink' | 'mono';
+
+export const ACCENT_COLORS: AccentColor[] = ['green', 'blue', 'cyan', 'amber', 'pink', 'mono'];
+
+export function normalizeAccent(input: unknown, legacyGreenAccent?: unknown): AccentColor {
+  if (typeof input === 'string' && (ACCENT_COLORS as string[]).includes(input)) return input as AccentColor;
+  if (legacyGreenAccent === false) return 'mono';
+  return 'green';
+}
+
 export type AppRuleTarget = 'proxy' | 'direct' | 'block';
 
 /** Per-application routing rule (matched by process name on desktop). */
@@ -155,7 +165,9 @@ export function normalizeAppRules(input: unknown): AppRule[] {
 
 export interface AppSettings {
   theme: ThemeSetting;
-  /** When true, the connected control is filled with the live green instead of inversion. */
+  /** Accent palette for the connected state and live indicators. */
+  accentColor: AccentColor;
+  /** @deprecated legacy boolean mirror of accentColor !== 'mono' (kept for old backups/API). */
   greenAccent: boolean;
   buttonPlacement: ButtonPlacement;
   language: LanguageSetting;
@@ -178,6 +190,7 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
+  accentColor: 'green',
   greenAccent: true,
   buttonPlacement: 'top',
   language: 'system',

@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import {
   DEFAULT_SETTINGS,
   MAX_UPDATE_INTERVAL_MIN,
+  normalizeAccent,
   normalizeAppRules,
   normalizeRuleToggles,
   normalizeSubRouteRules,
@@ -48,7 +49,8 @@ export function sanitizeSettings(input: Partial<AppSettings> | undefined | null)
   s.appRules = normalizeAppRules(s.appRules);
   s.killSwitch = !!s.killSwitch;
   s.autoReconnect = s.autoReconnect !== false;
-  s.greenAccent = !!s.greenAccent;
+  s.accentColor = normalizeAccent((input as Partial<AppSettings> | null | undefined)?.accentColor, (input as Partial<AppSettings> | null | undefined)?.greenAccent);
+  s.greenAccent = s.accentColor !== 'mono';
   s.failover = s.failover !== false;
   s.showInspector = s.showInspector !== false;
   s.closeToTray = s.closeToTray !== false;
