@@ -869,7 +869,7 @@ async function main() {
     await page.locator('.tabbar__item').nth(1).click();
     await page.waitForSelector('.stats');
     const statsTxt = await page.locator('.stats').innerText();
-    assert(/Сессия/.test(statsTxt) && /14 дней/.test(statsTxt), 'stats screen rendered');
+    assert(/Сессия/.test(statsTxt) && /7 дней/.test(statsTxt), 'stats screen rendered');
     await shot(page, '15-stats');
     // inspector tab
     const inspTab = page.locator('[role="tab"]', { hasText: 'Соединения' });

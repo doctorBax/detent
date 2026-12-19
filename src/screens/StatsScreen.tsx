@@ -117,12 +117,12 @@ function Overview({ events }: { events: EngineEvent[] }) {
         </section>
       </div>
 
-      {/* 14 days */}
+      {/* 7 days */}
       <section className="card stats-card">
         <div className="stats-card__head">
-          <div className="stats-card__title">{t('stats.twoWeeks')}</div>
+          <div className="stats-card__title">{t('stats.sevenDays')}</div>
           <div className="stats-card__meta">
-            {formatBytes(traffic.daily.slice(-14).reduce((a, d) => a + d.down + d.up, 0), lang)}
+            {formatBytes(traffic.daily.slice(-7).reduce((a, d) => a + d.down + d.up, 0), lang)}
           </div>
         </div>
         <DailyBars daily={traffic.daily} />

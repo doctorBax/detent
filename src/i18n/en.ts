@@ -191,7 +191,7 @@ export const en: Record<DictKey, string> = {
   'stats.now': 'now',
   'stats.session': 'Session',
   'stats.today': 'Today',
-  'stats.twoWeeks': '14 days',
+  'stats.sevenDays': '7 days',
   'stats.total': 'Total',
   'stats.noData': 'No data yet',
   'stats.noDataHint': 'Connect — the speed chart and traffic totals will appear here',

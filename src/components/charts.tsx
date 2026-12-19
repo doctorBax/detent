@@ -192,7 +192,7 @@ export function TrafficChart({ history, live }: { history: TrafficPoint[]; live:
 }
 
 /* ---------------------------------------------------------------------------
-   DailyBars — 14 days of traffic, stacked download (base) + upload (top).
+   DailyBars — 7 days of traffic, stacked download (base) + upload (top).
    --------------------------------------------------------------------------- */
 export function DailyBars({ daily }: { daily: DailyTraffic[] }) {
   const { t, lang } = useI18n();
@@ -203,7 +203,7 @@ export function DailyBars({ daily }: { daily: DailyTraffic[] }) {
   const plotW = Math.max(10, width - pad.l - pad.r);
   const plotH = H - pad.t - pad.b;
 
-  const days = useMemo(() => daily.slice(-14), [daily]);
+  const days = useMemo(() => daily.slice(-7), [daily]);
   const maxVal = Math.max(1, ...days.map((d) => d.down + d.up));
   const yMax = niceCeil(maxVal * 1.1);
   const slot = plotW / Math.max(1, days.length);
@@ -247,7 +247,7 @@ export function DailyBars({ daily }: { daily: DailyTraffic[] }) {
           width={width}
           height={H}
           role="img"
-          aria-label={`${t('stats.twoWeeks')}: ${formatBytes(days.reduce((a, d) => a + d.down, 0), lang)} ${t('stats.download')}, ${formatBytes(days.reduce((a, d) => a + d.up, 0), lang)} ${t('stats.upload')}`}
+          aria-label={`${t('stats.sevenDays')}: ${formatBytes(days.reduce((a, d) => a + d.down, 0), lang)} ${t('stats.download')}, ${formatBytes(days.reduce((a, d) => a + d.up, 0), lang)} ${t('stats.upload')}`}
           onPointerLeave={() => setHover(null)}
         >
           <line x1={pad.l} x2={width - pad.r} y1={pad.t} y2={pad.t} stroke="var(--chart-grid)" strokeWidth="1" />

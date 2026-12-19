@@ -196,7 +196,7 @@ export const ru = {
   'stats.now': 'сейчас',
   'stats.session': 'Сессия',
   'stats.today': 'Сегодня',
-  'stats.twoWeeks': '14 дней',
+  'stats.sevenDays': '7 дней',
   'stats.total': 'Всего',
   'stats.noData': 'Данных пока нет',
   'stats.noDataHint': 'Подключитесь — здесь появится график скорости и расхода',

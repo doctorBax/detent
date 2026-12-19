@@ -230,8 +230,8 @@ export function createMockBridge(): DetentBridge {
     return { t, up: Math.round(k < 0.1 ? up * 0.2 : up), down: Math.round(k < 0.1 ? down * 0.3 : down) };
   });
   const today = new Date(now);
-  const daily = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(today.getTime() - (13 - i) * 86400_000);
+  const daily = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(today.getTime() - (6 - i) * 86400_000);
     const base = 1.2e9 + Math.sin(i * 1.3) * 0.5e9 + (i % 4 === 0 ? 0.9e9 : 0);
     return {
       date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
