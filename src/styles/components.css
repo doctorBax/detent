@@ -301,6 +301,9 @@ button.chip:active {
 .round-ctl__orb {
   position: absolute;
   inset: 0;
+  /* Promote the blended layers so the idle↔active cross-fade stays on the compositor in WebView
+     instead of re-rasterising the blurred SVG filters every frame. */
+  will-change: opacity;
   width: 100%;
   height: 100%;
   display: block;
@@ -329,6 +332,7 @@ button.chip:active {
 .round-ctl__overlay {
   position: absolute;
   inset: 0;
+  will-change: opacity;
   width: 100%;
   height: 100%;
   z-index: 1;
@@ -380,6 +384,7 @@ button.chip:active {
 }
 .round-ctl__orbit--spinning {
   animation: orbit 1.5s linear infinite;
+  will-change: transform;
 }
 @keyframes orbit {
   to {

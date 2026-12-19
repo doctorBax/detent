@@ -389,30 +389,77 @@ const OUT = 420;
 const R = 210;
 const TEX = 672;
 const TC = TEX / 2;
+const TEX_STRIDE = TEX * 4;
 
-function bilinear(src: Uint8ClampedArray, x: number, y: number, ch: number): number {
-  if (x < 0 || y < 0 || x >= TEX - 1 || y >= TEX - 1) return 0;
-  const ix = x | 0;
-  const iy = y | 0;
-  const fx = x - ix;
-  const fy = y - iy;
-  const i00 = (iy * TEX + ix) * 4 + ch;
-  const i10 = i00 + 4;
-  const i01 = i00 + TEX * 4;
-  const i11 = i01 + 4;
-  return (src[i00] * (1 - fx) + src[i10] * fx) * (1 - fy) + (src[i01] * (1 - fx) + src[i11] * fx) * fy;
+/**
+ * Precomputed sphere-warp sampling map for a given bulge. The geometry is constant, so each output
+ * pixel's source offset and bilinear weights are derived once and reused for every repaint — the
+ * per-frame work is then just a sparse copy of glyph pixels instead of `hypot` + bounds checks on
+ * all 176k pixels (which used to stall the main thread and freeze the connect animation on phones).
+ */
+interface WarpMap {
+  /** Byte offset of the top-left texel in the texture RGBA array, or -1 outside the sphere/atlas. */
+  base: Int32Array;
+  fx: Float32Array;
+  fy: Float32Array;
 }
+const WARP_MAPS = new Map<number, WarpMap>();
+function warpMap(bulge: number): WarpMap {
+  let m = WARP_MAPS.get(bulge);
+  if (m) return m;
+  const n = OUT * OUT;
+  const base = new Int32Array(n).fill(-1);
+  const fx = new Float32Array(n);
+  const fy = new Float32Array(n);
+  const center = OUT / 2;
+  for (let y = 0; y < OUT; y++) {
+    const dy = y + 0.5 - center;
+    for (let x = 0; x < OUT; x++) {
+      const dx = x + 0.5 - center;
+      const r = Math.hypot(dx, dy) / R;
+      if (r >= 0.999) continue;
+      const k = 1 + bulge * r * r;
+      const sx = TC + dx * k;
+      const sy = TC + dy * k;
+      if (sx < 0 || sy < 0 || sx >= TEX - 1 || sy >= TEX - 1) continue;
+      const ix = sx | 0;
+      const iy = sy | 0;
+      const p = y * OUT + x;
+      base[p] = (iy * TEX + ix) * 4;
+      fx[p] = sx - ix;
+      fy[p] = sy - iy;
+    }
+  }
+  m = { base, fx, fy };
+  WARP_MAPS.set(bulge, m);
+  return m;
+}
+
+let scratchTex: HTMLCanvasElement | null = null;
+let scratchTexCtx: CanvasRenderingContext2D | null = null;
+function textureContext(): CanvasRenderingContext2D | null {
+  if (!scratchTex) {
+    scratchTex = document.createElement('canvas');
+    scratchTex.width = scratchTex.height = TEX;
+    // CPU-backed canvas: getImageData is a synchronous readback that is much slower on GPU canvases.
+    scratchTexCtx = scratchTex.getContext('2d', { willReadFrequently: true });
+  }
+  return scratchTexCtx;
+}
+
+let scratchOut: HTMLCanvasElement | null = null;
 
 /**
  * Draw flat white content on a texture, then wrap it over the sphere:
  * the centre stays 1:1, while toward the rim glyphs get smaller and bend with the curvature.
  */
 function paintOrbLabel(canvas: HTMLCanvasElement, label: OrbLabel): void {
-  const tex = document.createElement('canvas');
-  tex.width = tex.height = TEX;
-  const tc = tex.getContext('2d');
+  const tc = textureContext();
   const oc = canvas.getContext('2d');
-  if (!tc || !oc) return;
+  if (!tc || !oc || !scratchTex) return;
+  tc.setTransform(1, 0, 0, 1, 0, 0);
+  tc.globalAlpha = 1;
+  tc.clearRect(0, 0, TEX, TEX);
 
   let bulge: number;
   tc.fillStyle = '#ffffff';
@@ -479,54 +526,121 @@ function paintOrbLabel(canvas: HTMLCanvasElement, label: OrbLabel): void {
   const src = tc.getImageData(0, 0, TEX, TEX).data;
   const img = oc.createImageData(OUT, OUT);
   const dst = img.data;
-  const center = OUT / 2;
-  for (let y = 0; y < OUT; y++) {
-    for (let x = 0; x < OUT; x++) {
-      const dx = x + 0.5 - center;
-      const dy = y + 0.5 - center;
-      const r = Math.hypot(dx, dy) / R;
-      if (r >= 0.999) continue;
-      const k = 1 + bulge * r * r;
-      const sx = TC + dx * k;
-      const sy = TC + dy * k;
-      const a = bilinear(src, sx, sy, 3);
-      if (a <= 0) continue;
-      const di = (y * OUT + x) * 4;
-      dst[di] = bilinear(src, sx, sy, 0);
-      dst[di + 1] = bilinear(src, sx, sy, 1);
-      dst[di + 2] = bilinear(src, sx, sy, 2);
-      dst[di + 3] = a;
-    }
+  const { base, fx, fy } = warpMap(bulge);
+  const n = OUT * OUT;
+  for (let p = 0; p < n; p++) {
+    const b = base[p];
+    if (b < 0) continue;
+    const i10 = b + 4;
+    const i01 = b + TEX_STRIDE;
+    const i11 = i01 + 4;
+    const a00 = src[b + 3];
+    const a10 = src[i10 + 3];
+    const a01 = src[i01 + 3];
+    const a11 = src[i11 + 3];
+    // Most pixels over the sphere cover empty texture; skip them without touching the other channels.
+    if ((a00 | a10 | a01 | a11) === 0) continue;
+    const px = fx[p];
+    const py = fy[p];
+    const w00 = (1 - px) * (1 - py);
+    const w10 = px * (1 - py);
+    const w01 = (1 - px) * py;
+    const w11 = px * py;
+    const di = p * 4;
+    dst[di] = src[b] * w00 + src[i10] * w10 + src[i01] * w01 + src[i11] * w11;
+    dst[di + 1] = src[b + 1] * w00 + src[i10 + 1] * w10 + src[i01 + 1] * w01 + src[i11 + 1] * w11;
+    dst[di + 2] = src[b + 2] * w00 + src[i10 + 2] * w10 + src[i01 + 2] * w01 + src[i11 + 2] * w11;
+    dst[di + 3] = a00 * w00 + a10 * w10 + a01 * w01 + a11 * w11;
   }
   oc.putImageData(img, 0, 0);
+}
+
+function labelKey(label: OrbLabel): string {
+  if (label.kind === 'timer') return `timer:${label.text}`;
+  if (label.kind === 'text') return `text:${label.size ?? 0}:${label.text}`;
+  return `${label.kind}:${label.opacity ?? 1}`;
+}
+
+// Rendered labels are cached (and concurrent requests deduped): idle and active layers show the
+// same caption, so a phase change paints once instead of twice, and switching back is instant.
+const LABEL_CACHE = new Map<string, HTMLCanvasElement>();
+const LABEL_INFLIGHT = new Map<string, Promise<HTMLCanvasElement>>();
+const LABEL_CACHE_MAX = 24;
+
+function renderLabel(label: OrbLabel): HTMLCanvasElement {
+  // Timer frames change every second and are never revisited, so they reuse one scratch canvas
+  // instead of growing the cache; callers copy it synchronously before the next tick overwrites it.
+  let target: HTMLCanvasElement;
+  if (label.kind === 'timer') {
+    if (!scratchOut) {
+      scratchOut = document.createElement('canvas');
+      scratchOut.width = scratchOut.height = OUT;
+    }
+    target = scratchOut;
+  } else {
+    target = document.createElement('canvas');
+    target.width = target.height = OUT;
+  }
+  paintOrbLabel(target, label);
+  return target;
+}
+
+function requestLabel(label: OrbLabel): Promise<HTMLCanvasElement> {
+  const key = labelKey(label);
+  const cacheable = label.kind !== 'timer';
+  if (cacheable) {
+    const hit = LABEL_CACHE.get(key);
+    if (hit) return Promise.resolve(hit);
+    const pending = LABEL_INFLIGHT.get(key);
+    if (pending) return pending;
+  }
+  const promise = new Promise<HTMLCanvasElement>((resolve) => {
+    // Yield to the browser first: react to the tap, start the CSS orb/ring transitions, and only
+    // then do the canvas work so the connecting animation never stutters.
+    window.setTimeout(async () => {
+      try {
+        if (label.kind === 'timer' || label.kind === 'text') {
+          const px = label.kind === 'text' ? label.size ?? 128 : 128;
+          try {
+            await document.fonts.load(`680 ${px}px "Golos Text"`);
+          } catch {
+            /* fall back to the next available sans */
+          }
+        }
+        const canvas = renderLabel(label);
+        if (cacheable) {
+          if (LABEL_CACHE.size >= LABEL_CACHE_MAX) {
+            const oldest = LABEL_CACHE.keys().next().value;
+            if (oldest !== undefined) LABEL_CACHE.delete(oldest);
+          }
+          LABEL_CACHE.set(key, canvas);
+          LABEL_INFLIGHT.delete(key);
+        }
+        resolve(canvas);
+      } catch {
+        if (cacheable) LABEL_INFLIGHT.delete(key);
+        resolve(document.createElement('canvas'));
+      }
+    }, 0);
+  });
+  if (cacheable) LABEL_INFLIGHT.set(key, promise);
+  return promise;
 }
 
 /** Flat white label/icon wrapped over the orb surface. */
 export function OrbLabelCanvas({ label, layer }: { label: OrbLabel; layer: 'idle' | 'active' }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const opacity = label.kind === 'timer' || label.kind === 'text' ? 1 : label.opacity ?? 1;
-  const key =
-    label.kind === 'timer'
-      ? `timer:${label.text}`
-      : label.kind === 'text'
-        ? `text:${label.size ?? 0}:${label.text}`
-        : `${label.kind}:${opacity}`;
+  const key = labelKey(label);
 
   useEffect(() => {
     let cancelled = false;
-    const run = async () => {
-      if (label.kind === 'timer' || label.kind === 'text') {
-        try {
-          const px = label.kind === 'text' ? label.size ?? 128 : 128;
-          await document.fonts.load(`680 ${px}px "Golos Text"`);
-        } catch {
-          /* fall back to the next available sans */
-        }
-      }
+    void requestLabel(label).then((src) => {
       if (cancelled || !ref.current) return;
-      paintOrbLabel(ref.current, label);
-    };
-    void run();
+      const oc = ref.current.getContext('2d');
+      if (!oc) return;
+      oc.clearRect(0, 0, OUT, OUT);
+      oc.drawImage(src, 0, 0);
+    });
     return () => {
       cancelled = true;
     };
