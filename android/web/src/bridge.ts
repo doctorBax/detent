@@ -239,7 +239,7 @@ export function createAndroidBridge(): DetentBridge {
   const FAILOVER_COOLDOWN_MS = hookNum('failoverCooldownMs', 45000);
   const TRAFFIC_POLL_MS = hookNum('trafficPollMs', 1000);
 
-  let info: NativeInfo = { version: '0.1.0', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
+  let info: NativeInfo = { version: '0.1.1', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
 
   // ------------------------------------------------------------------ persisted data
 
@@ -1633,7 +1633,7 @@ export function createAndroidBridge(): DetentBridge {
 
   function appInfo(): AppInfo {
     return {
-      version: info.version || '0.1.0',
+      version: info.version || '0.1.1',
       coreVersion: info.coreVersion || null,
       platform: 'android',
       dataDir: info.filesDir || '',
@@ -1698,7 +1698,7 @@ export function createAndroidBridge(): DetentBridge {
   }
 
   async function checkUpdateCmd(): Promise<CommandResult> {
-    const current = info.version || '0.1.0';
+    const current = info.version || '0.1.1';
     const base: UpdateInfo = {
       current,
       latest: current,
