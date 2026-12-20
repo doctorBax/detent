@@ -21,7 +21,7 @@ const APP = path.join(ANDROID, 'app');
 const BUILD = path.join(ANDROID, 'build');
 const RELEASE = path.join(ROOT, 'release');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-const VERSION_CODE = 6;
+const VERSION_CODE = 7;
 
 const SDK = process.env.ANDROID_HOME || 'C:\\PROJECTS\\_tc\\android-sdk';
 const JAVA_HOME = process.env.JAVA_HOME || 'C:\\PROJECTS\\_tc\\jdk\\jdk-17.0.21.1+2';

@@ -1,5 +1,8 @@
-# Windows installer (NSIS) configuration for electron-builder.
-#   npm run dist:win   ->  release/Detent-Setup-<version>.exe
+# Installer configuration for electron-builder.
+#   npm run dist:win          ->  release/Detent-Setup-<version>.exe        (Windows NSIS)
+#   npm run dist:mac          ->  release/Detent-<version>-<arch>.dmg      (macOS, current arch)
+#   npm run dist:mac:arm64    ->  release/Detent-<version>-arm64.dmg       (Apple Silicon)
+#   npm run dist:mac:x64      ->  release/Detent-<version>-x64.dmg         (Intel Mac)
 appId: com.detent.app
 productName: Detent
 copyright: Copyright © 2026 Detent
@@ -12,10 +15,6 @@ files:
   - "!node_modules/**"
   - "!dist/**/*.map"
 extraResources:
-  - from: resources/bin
-    to: bin
-    filter:
-      - "**/*"
   - from: resources/icons
     to: icons
     filter:
@@ -30,6 +29,11 @@ win:
         - x64
   icon: resources/icons/icon.ico
   artifactName: Detent-Setup-${version}.${ext}
+  extraResources:
+    - from: resources/bin
+      to: bin
+      filter:
+        - "**/*"
 nsis:
   oneClick: false
   perMachine: false
@@ -44,3 +48,30 @@ nsis:
   installerHeaderIcon: resources/icons/icon.ico
   deleteAppDataOnUninstall: false
   runAfterFinish: true
+mac:
+  target:
+    - dmg
+  category: public.app-category.utilities
+  icon: resources/icons/icon.png
+  artifactName: Detent-${version}-${arch}.${ext}
+  # No Developer ID in the public build: scripts/after-pack-mac.cjs ad-hoc signs the .app so it
+  # launches on Apple Silicon; users approve the first launch via Open Anyway.
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extraResources:
+    - from: resources/bin-darwin
+      to: bin
+      filter:
+        - "**/*"
+dmg:
+  title: Detent ${version}
+  artifactName: Detent-${version}-${arch}.${ext}
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+afterPack: scripts/after-pack-mac.cjs

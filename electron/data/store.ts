@@ -73,6 +73,10 @@ function sanitizeServers(list: unknown): ServerProfile[] {
       server: s.server,
       port: typeof s.port === 'number' ? s.port : 443,
       outbound: s.outbound as Record<string, unknown>,
+      group:
+        s.group && typeof s.group === 'object' && Array.isArray(s.group.outbounds) && s.group.outbounds.length > 0
+          ? { strategy: 'urltest' as const, outbounds: s.group.outbounds.filter((o): o is Record<string, unknown> => !!o && typeof o === 'object') }
+          : null,
       pinned: !!s.pinned,
       hidden: !!s.hidden,
       order: typeof s.order === 'number' ? s.order : out.length,

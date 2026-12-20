@@ -122,6 +122,8 @@ export const ru = {
   'servers.copyLink': 'Копировать ссылку',
   'servers.delete': 'Удалить',
   'servers.updateSub': 'Обновить подписку',
+  'servers.subSettings': 'Настройки подписки',
+  'servers.saving': 'Сохранение…',
   'servers.deleteSub': 'Удалить подписку',
   'servers.confirmDeleteSub': 'Удалить подписку «{name}» и все её серверы?',
   'servers.confirmDeleteServer': 'Удалить сервер «{name}»?',
@@ -305,6 +307,7 @@ export const ru = {
   'update.install': 'Обновить',
   'update.downloading': 'Скачиваем обновление…',
   'update.downloadFailed': 'Не удалось скачать обновление: {err}',
+  'update.dmgOpened': 'Образ обновления открыт в Finder — перетащите Detent в «Программы» и запустите заново',
 
   // rules
   'rules.title': 'Активные правила',
@@ -374,6 +377,7 @@ export const ru = {
   'toast.copyFailed': 'Не удалось скопировать',
   'toast.settingsSaved': 'Сохранено',
   'toast.subUpdated': 'Подписка обновлена',
+  'toast.subSaved': 'Настройки подписки сохранены',
   'toast.subUpdateFailed': 'Не удалось обновить подписку: {err}',
   'toast.tunNeedsAdmin': 'Для TUN нужны права администратора — приложение перезапустится с запросом UAC',
   'toast.coreMissing': 'Файл ядра sing-box не найден',

@@ -32,6 +32,7 @@ if (!gotLock) {
 }
 
 function isElevated(): boolean {
+  if (process.platform !== 'win32') return typeof process.getuid === 'function' && process.getuid() === 0;
   const sys = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
   const r = spawnSync(path.join(sys, 'fltmc.exe'), [], { windowsHide: true, timeout: 4000 });
   if (r.status === 0) return true;
@@ -107,7 +108,9 @@ async function bootstrapApp(): Promise<void> {
   await app.whenReady();
 
   const resDir = resourcesDir();
-  const binDir = path.join(resDir, 'bin');
+  // Packaged builds ship the platform binaries under Resources/bin. In a source checkout macOS
+  // keeps its fetched sing-box slices in resources/bin-darwin (Windows uses resources/bin).
+  const binDir = !app.isPackaged && process.platform === 'darwin' ? path.join(resDir, 'bin-darwin') : path.join(resDir, 'bin');
   const iconsDir = path.join(resDir, 'icons');
   const dataDir = app.getPath('userData');
   const locale = app.getLocale();
@@ -166,6 +169,10 @@ async function bootstrapApp(): Promise<void> {
     },
     openExternal: (url) => void shell.openExternal(url),
     setAutoStart: (on) => {
+      if (process.platform === 'darwin') {
+        app.setLoginItemSettings({ openAtLogin: on });
+        return;
+      }
       const opts = app.isPackaged ? { openAtLogin: on, args: AUTO_ARGS } : { openAtLogin: on, path: process.execPath, args: [app.getAppPath(), ...AUTO_ARGS] };
       app.setLoginItemSettings(opts);
     },
@@ -232,6 +239,14 @@ async function bootstrapApp(): Promise<void> {
 
   // ---- window ----
   installTrayMenuGuard(binDir);
+  if (process.platform === 'darwin' && !app.isPackaged && app.dock) {
+    try {
+      const dockIcon = path.join(iconsDir, 'icon.png');
+      if (fs.existsSync(dockIcon)) app.dock.setIcon(dockIcon);
+    } catch {
+      /* ignore */
+    }
+  }
   createWindow(iconsDir);
   createTray(iconsDir);
 
@@ -295,19 +310,60 @@ async function bootstrapApp(): Promise<void> {
 function applyWindowTheme(theme: 'dark' | 'light'): void {
   if (!win || win.isDestroyed()) return;
   try {
-    win.setTitleBarOverlay({
-      color: theme === 'dark' ? '#000000' : '#ffffff',
-      symbolColor: theme === 'dark' ? '#f5f5f7' : '#111113',
-      height: 38,
-    });
+    if (process.platform !== 'darwin') {
+      win.setTitleBarOverlay({
+        color: theme === 'dark' ? '#000000' : '#ffffff',
+        symbolColor: theme === 'dark' ? '#f5f5f7' : '#111113',
+        height: 38,
+      });
+    }
     win.setBackgroundColor(theme === 'dark' ? '#000000' : '#ffffff');
   } catch {
     /* ignore */
   }
 }
 
+/** macOS needs an application menu for Cmd+C/V/A/Q and window shortcuts even with a hidden title bar. */
+function installMacMenu(): void {
+  const template: Electron.MenuItemConstructorOptions[] = [
+    {
+      label: app.name,
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 function createWindow(iconsDir: string): void {
-  const startMinimized = process.argv.includes('--minimized') || process.argv.includes('--autostart');
+  const isMac = process.platform === 'darwin';
+  const startMinimized =
+    process.argv.includes('--minimized') ||
+    process.argv.includes('--autostart') ||
+    (isMac && app.getLoginItemSettings().wasOpenedAtLogin === true);
   win = new BrowserWindow({
     width: 380,
     height: 740,
@@ -316,9 +372,10 @@ function createWindow(iconsDir: string): void {
     show: false,
     backgroundColor: '#000000',
     title: 'Detent',
-    icon: path.join(iconsDir, 'icon.ico'),
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#000000', symbolColor: '#f5f5f7', height: 38 },
+    ...(isMac ? {} : { icon: path.join(iconsDir, 'icon.ico') }),
+    ...(isMac
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 10 } }
+      : { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#000000', symbolColor: '#f5f5f7', height: 38 } }),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.cjs'),
@@ -328,7 +385,8 @@ function createWindow(iconsDir: string): void {
       spellcheck: false,
     },
   });
-  Menu.setApplicationMenu(null);
+  if (isMac) installMacMenu();
+  else Menu.setApplicationMenu(null);
   win.once('ready-to-show', () => {
     if (!startMinimized) win?.show();
   });
@@ -374,13 +432,26 @@ function showWindow(): void {
 
 // ------------------------------------------------------------------ tray
 
+function trayIconAsset(iconsDir: string, icoName: string): string {
+  // macOS tray/status icons must be PNG; Windows uses the multi-size ICO files.
+  const name = process.platform === 'darwin' ? icoName.replace(/\.ico$/i, '.png') : icoName;
+  return path.join(iconsDir, name);
+}
+
+function loadTrayImage(file: string): Electron.NativeImage {
+  const img = nativeImage.createFromPath(file);
+  if (img.isEmpty() || process.platform !== 'darwin') return img;
+  // AppKit menu-bar icons are ~18pt; the PNG masters are 32px, so resize down smoothly.
+  return img.resize({ width: 18, height: 18, quality: 'best' });
+}
+
 function trayIconPath(iconsDir: string): string {
   const phase = controller?.engine.getSnapshot().phase ?? 'disconnected';
   const accent = currentSettings?.accentColor ?? 'green';
   const darkTaskbar = nativeTheme.shouldUseDarkColors;
-  const primary = path.join(iconsDir, trayIconName(phase, accent, darkTaskbar));
+  const primary = trayIconAsset(iconsDir, trayIconName(phase, accent, darkTaskbar));
   if (fs.existsSync(primary)) return primary;
-  return path.join(iconsDir, darkTaskbar ? 'tray-light.ico' : 'tray-dark.ico');
+  return trayIconAsset(iconsDir, darkTaskbar ? 'tray-light.ico' : 'tray-dark.ico');
 }
 
 function updateTrayIcon(iconsDir: string): void {
@@ -388,7 +459,7 @@ function updateTrayIcon(iconsDir: string): void {
   try {
     const p = trayIconPath(iconsDir);
     if (p === trayIconKey) return;
-    const img = nativeImage.createFromPath(p);
+    const img = loadTrayImage(p);
     if (img.isEmpty()) return;
     tray.setImage(img);
     trayIconKey = p;
@@ -400,8 +471,8 @@ function updateTrayIcon(iconsDir: string): void {
 function createTray(iconsDir: string): void {
   try {
     const iconPath = trayIconPath(iconsDir);
-    const img = nativeImage.createFromPath(iconPath);
-    tray = new Tray(img.isEmpty() ? path.join(iconsDir, 'tray-light.ico') : img);
+    const img = loadTrayImage(iconPath);
+    tray = new Tray(img.isEmpty() ? loadTrayImage(trayIconAsset(iconsDir, 'tray-light.ico')) : img);
     trayIconKey = img.isEmpty() ? '' : iconPath;
     tray.setToolTip('Detent');
     trayTipLast = 'Detent';

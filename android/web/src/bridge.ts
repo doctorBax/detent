@@ -23,6 +23,7 @@ import {
   type ConnectionsState,
   type DailyTraffic,
   type DetentBridge,
+  type EditSubscriptionInput,
   type EngineEvent,
   type ImportResult,
   type LogLine,
@@ -81,6 +82,7 @@ interface DetentNative {
   vpnStart(id: string, configJson: string, clashPort: number, killSwitch?: boolean): void;
   vpnStop(): void;
   vpnStatus(): string;
+  networkStatus?(): boolean;
   probeStart(id: string, configJson: string, clashPort: number, secret: string, targetsJson: string): void;
   exitApp(): void;
 }
@@ -91,6 +93,7 @@ declare global {
     __detentFromNative?: (type: string, payload: string) => void;
     __detentBack?: () => void;
     __detentTileToggle?: () => void;
+    __detentResume?: () => void;
     __detentTestHooks?: Record<string, unknown>;
   }
 }
@@ -175,6 +178,10 @@ function sanitizeServers(list: unknown): ServerProfile[] {
       server: s.server,
       port: typeof s.port === 'number' ? s.port : 443,
       outbound: s.outbound as Record<string, unknown>,
+      group:
+        s.group && typeof s.group === 'object' && Array.isArray(s.group.outbounds) && s.group.outbounds.length > 0
+          ? { strategy: 'urltest' as const, outbounds: s.group.outbounds.filter((o): o is Record<string, unknown> => !!o && typeof o === 'object') }
+          : null,
       pinned: !!s.pinned,
       hidden: !!s.hidden,
       order: typeof s.order === 'number' ? s.order : out.length,
@@ -242,8 +249,11 @@ export function createAndroidBridge(): DetentBridge {
   // Starting/reloading the tun makes Android reshuffle its networks; a "network changed" event
   // right after our own vpnStart must not trigger another reconnect (infinite loop).
   const NETWORK_RECONNECT_COOLDOWN_MS = hookNum('networkCooldownMs', 5000);
+  // While Android reports "no network" the tunnel may already be working again (network monitor
+  // events can be missed while the WebView is backgrounded). Re-check through a real probe.
+  const WAITING_RETRY_MS = hookNum('waitingRetryMs', 4000);
 
-  let info: NativeInfo = { version: '0.1.5', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
+  let info: NativeInfo = { version: '0.1.6', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
 
   // ------------------------------------------------------------------ persisted data
 
@@ -434,6 +444,16 @@ export function createAndroidBridge(): DetentBridge {
     if (reconnectTimer != null) {
       window.clearTimeout(reconnectTimer);
       reconnectTimer = null;
+    }
+  }
+
+  let waitingTimer: number | null = null;
+  let waitingProbeInFlight = false;
+
+  function clearWaitingRecovery(): void {
+    if (waitingTimer != null) {
+      window.clearTimeout(waitingTimer);
+      waitingTimer = null;
     }
   }
 
@@ -913,6 +933,7 @@ export function createAndroidBridge(): DetentBridge {
   // ------------------------------------------------------------------ connection
 
   function connect(serverId?: string, opts?: { switchReason?: SwitchReason }): void {
+    clearWaitingRecovery();
     const target = servers.find((s) => s.id === serverId && !s.hidden) ?? selectedServer() ?? visibleServers()[0] ?? null;
     if (!target) {
       lastError = 'no_servers';
@@ -982,6 +1003,7 @@ export function createAndroidBridge(): DetentBridge {
   function disconnect(): void {
     if (phase === 'disconnected' || phase === 'disconnecting') return;
     clearReconnectTimer();
+    clearWaitingRecovery();
     reconnectAttempts = 0;
     desired = false;
     failoverBusy = false;
@@ -1020,6 +1042,7 @@ export function createAndroidBridge(): DetentBridge {
   }
 
   function finalizeDisconnected(unexpected: boolean): void {
+    clearWaitingRecovery();
     const wasActive = phase !== 'disconnected' && phase !== 'failed';
     // Unexpected VPN drop while the user wants to stay connected: retry a few times automatically.
     if (unexpected && settings.autoReconnect && networkOnline && reconnectAttempts < 3 && settings.lastServerId) {
@@ -1094,6 +1117,7 @@ export function createAndroidBridge(): DetentBridge {
     vpnState = 'failed';
     if (failoverBusy && failoverAdvance()) return;
     clearReconnectTimer();
+    clearWaitingRecovery();
     reconnectAttempts = 0;
     desired = false;
     phase = 'failed';
@@ -1127,6 +1151,7 @@ export function createAndroidBridge(): DetentBridge {
     vpnState = 'connected';
     lastNativeConnectedAt = Date.now();
     clearReconnectTimer();
+    clearWaitingRecovery();
     reconnectAttempts = 0;
     const prevPhase = phase;
     const sel = selectedServer();
@@ -1324,6 +1349,55 @@ export function createAndroidBridge(): DetentBridge {
     return { ok: true, data };
   }
 
+  async function editSubscriptionCmd(id: string, patch: EditSubscriptionInput): Promise<CommandResult> {
+    const sub = subscriptions.find((s) => s.id === id);
+    if (!sub) return { ok: false, error: 'Подписка не найдена' };
+    let refresh = false;
+    const nextAllowHttp = patch.allowInsecureHttp !== undefined ? !!patch.allowInsecureHttp : sub.allowInsecureHttp;
+    if (patch.url !== undefined) {
+      const norm = normalizeSubUrl(patch.url, nextAllowHttp);
+      if (!norm.ok) return { ok: false, error: norm.error };
+      if (norm.url !== sub.url) {
+        sub.url = norm.url;
+        refresh = true;
+      }
+    } else if (!nextAllowHttp && /^http:/i.test(sub.url)) {
+      return { ok: false, error: 'Ссылка без TLS запрещена (включите «Разрешить HTTP» в дополнительных настройках)' };
+    }
+    if (nextAllowHttp !== sub.allowInsecureHttp) {
+      sub.allowInsecureHttp = nextAllowHttp;
+      refresh = true;
+    }
+    if (patch.name !== undefined) {
+      const name = patch.name.trim();
+      if (name) sub.name = name;
+    }
+    if (patch.userAgentPreset !== undefined) {
+      const preset = ['detent', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(patch.userAgentPreset) ? patch.userAgentPreset : sub.userAgentPreset;
+      const custom = preset === 'custom' ? (patch.customUserAgent ?? sub.customUserAgent ?? '').trim() || null : null;
+      if (preset !== sub.userAgentPreset || custom !== sub.customUserAgent) refresh = true;
+      sub.userAgentPreset = preset;
+      sub.customUserAgent = custom;
+    } else if (patch.customUserAgent !== undefined && sub.userAgentPreset === 'custom') {
+      const custom = (patch.customUserAgent ?? '').trim() || null;
+      if (custom !== sub.customUserAgent) refresh = true;
+      sub.customUserAgent = custom;
+    }
+    if (patch.sendHwid !== undefined && !!patch.sendHwid !== sub.sendHwid) {
+      sub.sendHwid = !!patch.sendHwid;
+      refresh = true;
+    }
+    if (patch.autoUpdate !== undefined) sub.autoUpdate = !!patch.autoUpdate;
+    if (patch.updateIntervalMin !== undefined && Number.isFinite(patch.updateIntervalMin)) {
+      sub.updateIntervalMin = Math.max(1, Math.min(MAX_UPDATE_INTERVAL_MIN, Math.round(patch.updateIntervalMin)));
+    }
+    sub.lastError = null;
+    save();
+    emitAll();
+    if (refresh) return await updateSubscriptionCmd(id);
+    return { ok: true };
+  }
+
   async function updateSubscriptionCmd(id: string): Promise<CommandResult> {
     const sub = subscriptions.find((s) => s.id === id);
     if (!sub) return { ok: false, error: 'Подписка не найдена' };
@@ -1457,6 +1531,7 @@ export function createAndroidBridge(): DetentBridge {
     if (phase !== 'disconnected' && phase !== 'failed') {
       desired = false;
       clearHealth();
+      clearWaitingRecovery();
       stopTrafficPolling();
       try {
         Native?.vpnStop();
@@ -1497,6 +1572,105 @@ export function createAndroidBridge(): DetentBridge {
 
   // ------------------------------------------------------------------ network state
 
+  /** Ask the native shell whether an upstream (non-VPN) network currently exists. */
+  function nativeNetworkOnline(): boolean | null {
+    try {
+      if (Native && typeof Native.networkStatus === 'function') return !!Native.networkStatus();
+    } catch {
+      /* ignore */
+    }
+    return null;
+  }
+
+  /** Re-read the live VpnService state (events can be missed while the WebView is suspended). */
+  function refreshNativeVpnState(): void {
+    try {
+      if (!Native) return;
+      const st = JSON.parse(Native.vpnStatus()) as { state?: NativeVpnState; since?: number; error?: string };
+      if (st.state) vpnState = st.state;
+      if (vpnState === 'connected' && sessionSince == null && typeof st.since === 'number') sessionSince = st.since;
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Resume an established tunnel after the "no network" state (without restarting the VPN). */
+  function resumeTunnelFromWaiting(): void {
+    clearWaitingRecovery();
+    phase = 'connected';
+    phaseSince = Date.now();
+    if (sessionSince == null) sessionSince = Date.now();
+    lastError = null;
+    healthFails = 0;
+    scheduleHealth(HEALTH_FIRST_MS);
+    startTrafficPolling();
+    emitSnapshot();
+    emitPing();
+    emitTraffic();
+  }
+
+  function scheduleWaitingRecovery(delay = WAITING_RETRY_MS): void {
+    clearWaitingRecovery();
+    waitingTimer = window.setTimeout(() => {
+      waitingTimer = null;
+      probeWaitingNetwork();
+    }, delay);
+  }
+
+  /**
+   * Android's network callbacks / WebView `online` events can be missed while the app is in the
+   * background, leaving the UI stuck on "Нет сети" even though the tunnel is alive and passing
+   * traffic. Re-check the upstream state and, if needed, run a real HTTP probe through the tunnel;
+   * a successful 2xx/3xx means we are back online and the tunnel should resume without rebuilding.
+   */
+  function probeWaitingNetwork(): void {
+    if (phase !== 'waiting-network') return;
+    if (waitingProbeInFlight) {
+      scheduleWaitingRecovery();
+      return;
+    }
+    if (nativeNetworkOnline() === true) {
+      onOnline();
+      return;
+    }
+    waitingProbeInFlight = true;
+    nativeHttp(PROBE_URL_PRIMARY, {}, 4000)
+      .then((res) => {
+        waitingProbeInFlight = false;
+        if (phase !== 'waiting-network') return;
+        const ok = !res.error && typeof res.status === 'number' && res.status >= 200 && res.status < 400;
+        if (!ok) {
+          scheduleWaitingRecovery();
+          return;
+        }
+        if (!networkOnline) {
+          networkOnline = true;
+          pushEvent({ kind: 'network-online', text: '' });
+          logApp('info', 'network online (probe)');
+        }
+        if (vpnState !== 'connected') refreshNativeVpnState();
+        if (vpnState === 'connected') resumeTunnelFromWaiting();
+        else if (desired) connect(undefined, { switchReason: 'reconnect' });
+        else emitSnapshot();
+      })
+      .catch(() => {
+        waitingProbeInFlight = false;
+        if (phase === 'waiting-network') scheduleWaitingRecovery();
+      });
+  }
+
+  /** Called when a hidden WebView becomes visible (resume / visibilitychange / focus / pageshow). */
+  function syncNetworkOnResume(): void {
+    if (phase === 'waiting-network') {
+      probeWaitingNetwork();
+      return;
+    }
+    if (phase === 'disconnected' || phase === 'failed' || !desired) return;
+    const online = nativeNetworkOnline();
+    if (online === true && !networkOnline) onOnline();
+    else if (online === false && networkOnline) onOffline();
+  }
+
   function onOffline(): void {
     const was = networkOnline;
     networkOnline = false;
@@ -1517,7 +1691,9 @@ export function createAndroidBridge(): DetentBridge {
       curUpBps = 0;
       emitSnapshot();
       emitTraffic();
+      scheduleWaitingRecovery();
     } else {
+      if (phase === 'waiting-network') scheduleWaitingRecovery();
       emitSnapshot();
     }
   }
@@ -1525,22 +1701,15 @@ export function createAndroidBridge(): DetentBridge {
   function onOnline(): void {
     const was = networkOnline;
     networkOnline = true;
+    clearWaitingRecovery();
     if (!was) {
       pushEvent({ kind: 'network-online', text: '' });
       logApp('info', 'network online');
     }
     if (phase === 'waiting-network') {
+      if (vpnState !== 'connected') refreshNativeVpnState();
       if (vpnState === 'connected') {
-        phase = 'connected';
-        phaseSince = Date.now();
-        sessionSince = Date.now();
-        lastError = null;
-        healthFails = 0;
-        scheduleHealth(HEALTH_FIRST_MS);
-        startTrafficPolling();
-        emitSnapshot();
-        emitPing();
-        emitTraffic();
+        resumeTunnelFromWaiting();
       } else if (desired) {
         connect(undefined, { switchReason: 'reconnect' });
       }
@@ -1596,7 +1765,7 @@ export function createAndroidBridge(): DetentBridge {
         onOffline();
         return;
       }
-      if (!networkOnline) {
+      if (!networkOnline || phase === 'waiting-network') {
         onOnline();
         return;
       }
@@ -1662,8 +1831,15 @@ export function createAndroidBridge(): DetentBridge {
     void command({ type: 'toggle' });
   };
 
+  window.__detentResume = () => syncNetworkOnResume();
+
   window.addEventListener('offline', onOffline);
   window.addEventListener('online', onOnline);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncNetworkOnResume();
+  });
+  window.addEventListener('focus', () => syncNetworkOnResume());
+  window.addEventListener('pageshow', () => syncNetworkOnResume());
 
   // ------------------------------------------------------------------ bootstrap
 
@@ -1677,7 +1853,7 @@ export function createAndroidBridge(): DetentBridge {
 
   function appInfo(): AppInfo {
     return {
-      version: info.version || '0.1.5',
+      version: info.version || '0.1.6',
       coreVersion: info.coreVersion || null,
       platform: 'android',
       dataDir: info.filesDir || '',
@@ -1743,7 +1919,7 @@ export function createAndroidBridge(): DetentBridge {
   }
 
   async function checkUpdateCmd(): Promise<CommandResult> {
-    const current = info.version || '0.1.5';
+    const current = info.version || '0.1.6';
     const base: UpdateInfo = {
       current,
       latest: current,
@@ -1841,6 +2017,8 @@ export function createAndroidBridge(): DetentBridge {
         }
         case 'addSubscription':
           return await addSubscriptionCmd(cmd.input);
+        case 'editSubscription':
+          return await editSubscriptionCmd(cmd.subscriptionId, cmd.patch);
         case 'updateSubscription':
           return await updateSubscriptionCmd(cmd.subscriptionId);
         case 'updateAllSubscriptions': {
@@ -1988,9 +2166,23 @@ export function createAndroidBridge(): DetentBridge {
       /* ignore */
     }
     ensureSelected();
+    const ns = nativeNetworkOnline();
+    if (ns !== null) networkOnline = ns;
     if (phase === 'connected') {
-      scheduleHealth(HEALTH_FIRST_MS);
-      startTrafficPolling();
+      if (!networkOnline) {
+        // WebView opened while the system reports offline: the tunnel may still be alive, so show
+        // the waiting state and verify immediately through a real probe instead of staying stuck.
+        if (sessionSince != null) {
+          sessionBaseMs += Math.max(0, Date.now() - sessionSince);
+          sessionSince = null;
+        }
+        phase = 'waiting-network';
+        phaseSince = Date.now();
+        scheduleWaitingRecovery(0);
+      } else {
+        scheduleHealth(HEALTH_FIRST_MS);
+        startTrafficPolling();
+      }
     }
     logApp('info', `Detent ${info.version} · sing-box ${info.coreVersion} · Android ${info.sdkInt}`);
     window.setTimeout(() => {

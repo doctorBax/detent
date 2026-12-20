@@ -13,6 +13,7 @@ import type {
   CommandResult,
   ConnectionMode,
   ConnectionsState,
+  EditSubscriptionInput,
   EngineEvent,
   ImportResult,
   LogLine,
@@ -25,7 +26,7 @@ import type {
   TunnelSnapshot,
   UpdateInfo,
 } from '../shared/types';
-import { DEFAULT_SETTINGS } from '../shared/types';
+import { DEFAULT_SETTINGS, MAX_UPDATE_INTERVAL_MIN } from '../shared/types';
 import { systemClock, type EngineHost } from './core/ports';
 import { TunnelEngine } from './core/engine';
 import { ConnectivityMonitor } from './net/monitor';
@@ -55,6 +56,23 @@ export interface ControllerOptions {
   canElevate?: () => boolean;
   /** Quit the app after an update installer has been launched. */
   quitApp?: () => void;
+}
+
+function appDownloadsDir(): string {
+  const home = process.env.HOME || os.homedir();
+  const dir = path.join(home, 'Downloads');
+  try {
+    if (fs.existsSync(dir)) return dir;
+  } catch {
+    /* ignore */
+  }
+  return os.tmpdir();
+}
+
+/** Bundled sing-box executable name for this platform/arch (macOS ships both arch slices). */
+function coreBinaryName(): string {
+  if (process.platform === 'darwin') return process.arch === 'arm64' ? 'sing-box-arm64' : 'sing-box-amd64';
+  return 'sing-box.exe';
 }
 
 /** GitHub repository that hosts releases (auto-update source). */
@@ -96,8 +114,14 @@ export class AppController extends EventEmitter implements EngineHost {
     super();
     this.opts = opts;
     this.store = new DataStore(opts.dataDir, opts.binDir);
+    // macOS port: TUN is not wired on macOS (it needs a privileged helper), so force system proxy
+    // mode and a disabled kill switch even if an imported backup/config asked for TUN.
+    if (process.platform === 'darwin') {
+      this.store.dataRef.settings.connectionMode = 'system-proxy';
+      this.store.dataRef.settings.killSwitch = false;
+    }
     this.core = new CoreManager({
-      binPath: path.join(opts.binDir, 'sing-box.exe'),
+      binPath: path.join(opts.binDir, coreBinaryName()),
       binDir: opts.binDir,
       dataDir: opts.dataDir,
       getState: () => ({
@@ -313,6 +337,8 @@ export class AppController extends EventEmitter implements EngineHost {
           return { ok: true };
         case 'addSubscription':
           return await this.addSubscription(cmd.input);
+        case 'editSubscription':
+          return await this.editSubscription(cmd.subscriptionId, cmd.patch);
         case 'updateSubscription':
           return await this.updateSubscription(cmd.subscriptionId);
         case 'updateAllSubscriptions': {
@@ -402,7 +428,15 @@ export class AppController extends EventEmitter implements EngineHost {
         assets?: { name?: string; browser_download_url?: string }[];
       };
       const latest = String(j.tag_name ?? '').replace(/^v/i, '');
-      const asset = (Array.isArray(j.assets) ? j.assets : []).find((a) => /^Detent-Setup-.*\.exe$/i.test(String(a.name ?? '')));
+      const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+      const assetPattern =
+        process.platform === 'darwin'
+          ? new RegExp(`^Detent-.*-${arch}\\.dmg$`, 'i')
+          : /^Detent-Setup-.*\.exe$/i;
+      const assets = Array.isArray(j.assets) ? j.assets : [];
+      const asset =
+        assets.find((a) => assetPattern.test(String(a.name ?? ''))) ??
+        (process.platform === 'darwin' ? assets.find((a) => /^Detent-.*\.dmg$/i.test(String(a.name ?? ''))) : undefined);
       const available = !!latest && isNewerVersion(latest, current);
       return {
         ok: true,
@@ -427,8 +461,9 @@ export class AppController extends EventEmitter implements EngineHost {
       return { ok: false, error: 'bad_update_url' };
     }
     try {
-      const fileName = path.basename(new URL(url).pathname).replace(/[^A-Za-z0-9._-]/g, '_') || 'Detent-Setup.exe';
-      const dest = path.join(os.tmpdir(), fileName);
+      const isMac = process.platform === 'darwin';
+      const fileName = path.basename(new URL(url).pathname).replace(/[^A-Za-z0-9._-]/g, '_') || (isMac ? 'Detent.dmg' : 'Detent-Setup.exe');
+      const dest = path.join(isMac ? appDownloadsDir() : os.tmpdir(), fileName);
       this.core.logApp('info', `downloading update: ${fileName}`);
       const res = await fetch(url, {
         headers: { 'User-Agent': 'Detent-Updater' },
@@ -438,6 +473,14 @@ export class AppController extends EventEmitter implements EngineHost {
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length < 1024) return { ok: false, error: 'empty_update' };
       fs.writeFileSync(dest, buf);
+      if (isMac) {
+        // Unsigned/ad-hoc macOS builds cannot replace themselves silently: open the DMG in Finder
+        // so the user can drag Detent into Applications, then quit themselves before relaunching.
+        this.core.logApp('info', `opening update image: ${dest}`);
+        const child = spawn('open', [dest], { detached: true, stdio: 'ignore' });
+        child.unref();
+        return { ok: true, data: { manualInstall: true } };
+      }
       this.core.logApp('info', `running installer: ${dest}`);
       const child = spawn(dest, ['/S'], { detached: true, stdio: 'ignore' });
       child.unref();
@@ -459,6 +502,10 @@ export class AppController extends EventEmitter implements EngineHost {
       candidate.accentColor = patch.greenAccent ? 'green' : 'mono';
     }
     const next = sanitizeSettings(candidate);
+    if (process.platform === 'darwin') {
+      next.connectionMode = 'system-proxy';
+      next.killSwitch = false;
+    }
     const modeChanged = next.connectionMode !== prev.connectionMode;
     const routingChanged = next.routingMode !== prev.routingMode;
     // Toggling a rule only changes the running config in "rules" mode (smart is a fixed preset).
@@ -577,6 +624,55 @@ export class AppController extends EventEmitter implements EngineHost {
     this.emit('snapshot', this.engine.getSnapshot());
     const data: ImportResult = { ok: true, added: merged.added, skipped: merged.skipped, subscriptionId: draft.id };
     return { ok: true, data };
+  }
+
+  private async editSubscription(id: string, patch: EditSubscriptionInput): Promise<CommandResult> {
+    const sub = this.store.dataRef.subscriptions.find((s) => s.id === id);
+    if (!sub) return { ok: false, error: 'Подписка не найдена' };
+    let refresh = false;
+    const nextAllowHttp = patch.allowInsecureHttp !== undefined ? !!patch.allowInsecureHttp : sub.allowInsecureHttp;
+    if (patch.url !== undefined) {
+      const norm = normalizeSubUrl(patch.url, nextAllowHttp);
+      if (!norm.ok) return { ok: false, error: norm.error };
+      if (norm.url !== sub.url) {
+        sub.url = norm.url;
+        refresh = true;
+      }
+    } else if (!nextAllowHttp && /^http:/i.test(sub.url)) {
+      return { ok: false, error: 'Ссылка без TLS запрещена (включите «Разрешить HTTP» в дополнительных настройках)' };
+    }
+    if (nextAllowHttp !== sub.allowInsecureHttp) {
+      sub.allowInsecureHttp = nextAllowHttp;
+      refresh = true;
+    }
+    if (patch.name !== undefined) {
+      const name = patch.name.trim();
+      if (name) sub.name = name;
+    }
+    if (patch.userAgentPreset !== undefined) {
+      const preset = ['detent', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(patch.userAgentPreset) ? patch.userAgentPreset : sub.userAgentPreset;
+      const custom = preset === 'custom' ? (patch.customUserAgent ?? sub.customUserAgent ?? '').trim() || null : null;
+      if (preset !== sub.userAgentPreset || custom !== sub.customUserAgent) refresh = true;
+      sub.userAgentPreset = preset;
+      sub.customUserAgent = custom;
+    } else if (patch.customUserAgent !== undefined && sub.userAgentPreset === 'custom') {
+      const custom = (patch.customUserAgent ?? '').trim() || null;
+      if (custom !== sub.customUserAgent) refresh = true;
+      sub.customUserAgent = custom;
+    }
+    if (patch.sendHwid !== undefined && !!patch.sendHwid !== sub.sendHwid) {
+      sub.sendHwid = !!patch.sendHwid;
+      refresh = true;
+    }
+    if (patch.autoUpdate !== undefined) sub.autoUpdate = !!patch.autoUpdate;
+    if (patch.updateIntervalMin !== undefined && Number.isFinite(patch.updateIntervalMin)) {
+      sub.updateIntervalMin = Math.max(1, Math.min(MAX_UPDATE_INTERVAL_MIN, Math.round(patch.updateIntervalMin)));
+    }
+    sub.lastError = null;
+    this.store.saveNow();
+    this.broadcastDataNow();
+    if (refresh) return await this.updateSubscription(id);
+    return { ok: true };
   }
 
   private async updateSubscription(id: string): Promise<CommandResult> {

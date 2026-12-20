@@ -7,6 +7,7 @@ import { useI18n } from '../i18n';
 import { store, useStore } from '../state/store';
 import { errorText } from '../lib/errors';
 import { isAndroid } from '../lib/platform';
+import { SubscriptionSettingsSheet } from './SubscriptionSettingsSheet';
 import {
   classNames,
   countryFromName,
@@ -67,10 +68,10 @@ export function ServersScreen() {
   const subscriptions = useStore((s) => s.subscriptions);
   const tunnel = useStore((s) => s.tunnel);
   const progress = useStore((s) => s.pingProgress);
-  const updatingSubs = useStore((s) => s.updatingSubs);
   const updatingAll = useStore((s) => s.updatingAll);
   const [sort, setSort] = useState<SortMode>(loadSort);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [settingsSubId, setSettingsSubId] = useState<string | null>(null);
   const [hiddenOpen, setHiddenOpen] = useState(false);
   const [sweepAt, setSweepAt] = useState<number>(0);
   const autoPinged = useRef(false);
@@ -164,7 +165,7 @@ export function ServersScreen() {
     e.preventDefault();
     e.stopPropagation();
     const items: MenuItem[] = [
-      { label: t('servers.updateSub'), icon: 'refresh', onSelect: () => void updateSub(sub.id) },
+      { label: t('servers.subSettings'), icon: 'edit', onSelect: () => setSettingsSubId(sub.id) },
       {
         label: t('servers.deleteSub'),
         icon: 'trash',
@@ -197,14 +198,6 @@ export function ServersScreen() {
       y: r.bottom + 6,
       items: opts.map((o) => ({ label: o.label, checked: sort === o.m, onSelect: () => changeSort(o.m) })),
     });
-  };
-
-  const updateSub = async (id: string) => {
-    store.setUpdatingSub(id, true);
-    const res = await store.command({ type: 'updateSubscription', subscriptionId: id });
-    store.setUpdatingSub(id, false);
-    if (res.ok) store.toast(t('toast.subUpdated'));
-    else store.toast(t('toast.subUpdateFailed', { err: errorText(t, res.error) }), 'error');
   };
 
   const updateAll = async () => {
@@ -298,7 +291,6 @@ export function ServersScreen() {
   };
 
   const renderSubHeader = (sub: Subscription) => {
-    const updating = !!updatingSubs[sub.id];
     const expired = sub.expireAt != null && sub.expireAt * 1000 <= now;
     const daysLeft = sub.expireAt != null ? Math.ceil((sub.expireAt * 1000 - now) / 86400_000) : null;
     const usagePct = sub.totalBytes && sub.totalBytes > 0 && sub.usedBytes != null ? Math.max(0, Math.min(1, sub.usedBytes / sub.totalBytes)) : null;
@@ -313,18 +305,6 @@ export function ServersScreen() {
               <Chip tone="warn">{t('servers.expiresSoon', { date: formatDate(sub.expireAt! * 1000, lang) })}</Chip>
             ) : null}
             <span className="sub-head__updated">{sub.lastUpdatedAt ? t('servers.updated', { time: formatRelative(sub.lastUpdatedAt, now, lang) }) : t('servers.neverUpdated')}</span>
-            <button
-              type="button"
-              className={classNames('icon-btn', updating && 'icon-btn--spin')}
-              aria-label={t('servers.updateSub')}
-              title={t('servers.updateSub')}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!updating) void updateSub(sub.id);
-              }}
-            >
-              <Icon name="refresh" size={16} stroke={1.8} />
-            </button>
             {android && (
               <button
                 type="button"
@@ -454,6 +434,7 @@ export function ServersScreen() {
       </div>
 
       <MenuHost menu={menu} onClose={() => setMenu(null)} />
+      <SubscriptionSettingsSheet sub={settingsSubId ? subscriptions.find((s) => s.id === settingsSubId) ?? null : null} onClose={() => setSettingsSubId(null)} />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 // sing-box 1.14.9 outbound schema validated in research/singbox/tests/c-outbounds.json.
 import crypto from 'node:crypto';
 import YAML from 'yaml';
-import type { ProtocolType, RouteTarget, SubRouteRule } from '../../shared/types';
+import type { ProtocolType, RouteTarget, ServerGroup, SubRouteRule } from '../../shared/types';
 
 export interface ParsedProfile {
   name: string;
@@ -11,6 +11,8 @@ export interface ParsedProfile {
   server: string;
   port: number;
   outbound: Record<string, unknown>;
+  /** Present when the source config is a load-balanced "auto" group. */
+  group?: ServerGroup | null;
   linkKey: string;
 }
 
@@ -243,6 +245,14 @@ function makeProfile(name: string, type: ProtocolType, server: string, port: num
 
 export function linkKeyOf(outbound: Record<string, unknown>): string {
   return crypto.createHash('sha1').update(stableStringify(outbound)).digest('hex');
+}
+
+/** Stable identity of a profile: group membership replaces the single-outbound key. */
+export function profileLinkKey(p: { outbound: Record<string, unknown>; group?: ServerGroup | null }): string {
+  if (p.group && Array.isArray(p.group.outbounds) && p.group.outbounds.length > 0) {
+    return linkKeyOf({ strategy: p.group.strategy, outbounds: p.group.outbounds });
+  }
+  return linkKeyOf(p.outbound);
 }
 
 function stableStringify(v: unknown): string {
@@ -781,6 +791,275 @@ function profileFromOutbound(o: Record<string, unknown>, nameHint?: string): Par
   return makeProfile(name, type, server, port, outbound);
 }
 
+// ---------------------------------------------------------------- Xray JSON config import (Happ-style subscriptions)
+
+function asRecord(v: unknown): Record<string, unknown> {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+function strOf(v: unknown): string {
+  return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
+}
+
+function intOf(v: unknown): number {
+  if (typeof v === 'number') return Math.trunc(v);
+  if (typeof v === 'string' && /^\d+$/.test(v.trim())) return parseInt(v.trim(), 10);
+  return NaN;
+}
+
+function isXrayConfig(o: unknown): o is Record<string, unknown> {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return false;
+  const cfg = o as Record<string, unknown>;
+  if (typeof cfg.type === 'string') return false;
+  if (!Array.isArray(cfg.outbounds)) return false;
+  return cfg.outbounds.some((x) => !!x && typeof x === 'object' && typeof (x as Record<string, unknown>).protocol === 'string');
+}
+
+function xrayTls(stream: Record<string, unknown>, host: string): Record<string, unknown> | undefined {
+  const security = strOf(stream.security).toLowerCase();
+  if (!security || security === 'none') return undefined;
+  if (security === 'reality') {
+    const rs = asRecord(stream.realitySettings);
+    const pbk = strOf(rs.publicKey ?? rs.public_key);
+    if (!pbk) throw new LinkError('xray: reality without public key');
+    const tls: Record<string, unknown> = { enabled: true };
+    const sni = strOf(rs.serverName ?? rs.server_name) || host;
+    if (sni) tls.server_name = sni;
+    tls.utls = { enabled: true, fingerprint: strOf(rs.fingerprint) || 'chrome' };
+    tls.reality = { enabled: true, public_key: pbk, short_id: strOf(rs.shortId ?? rs.short_id) };
+    return tls;
+  }
+  if (security !== 'tls' && security !== 'xtls') return undefined;
+  const ts = asRecord(stream.tlsSettings);
+  const tls: Record<string, unknown> = { enabled: true };
+  const sni = strOf(ts.serverName ?? ts.server_name) || host;
+  if (sni) tls.server_name = sni;
+  if (ts.allowInsecure === true || ts.allowInsecure === 'true') tls.insecure = true;
+  if (Array.isArray(ts.alpn)) {
+    const alpn = ts.alpn.map((x) => strOf(x)).filter(Boolean);
+    if (alpn.length) tls.alpn = alpn;
+  }
+  const fp = strOf(ts.fingerprint);
+  if (fp) tls.utls = { enabled: true, fingerprint: fp };
+  return tls;
+}
+
+function xrayTransport(stream: Record<string, unknown>): Record<string, unknown> | undefined {
+  const network = strOf(stream.network).toLowerCase() || 'tcp';
+  switch (network) {
+    case 'tcp':
+    case 'raw':
+      return undefined;
+    case 'ws':
+    case 'websocket': {
+      const ws = asRecord(stream.wsSettings);
+      const t: Record<string, unknown> = { type: 'ws', path: strOf(ws.path) || '/' };
+      const headers = asRecord(ws.headers);
+      const hostHeader = strOf(ws.host) || strOf(headers.Host ?? headers.host);
+      if (hostHeader) t.headers = { Host: hostHeader };
+      const maxEarly = intOf(ws.maxEarlyData);
+      if (Number.isFinite(maxEarly) && maxEarly > 0) t.max_early_data = maxEarly;
+      const edh = strOf(ws.earlyDataHeaderName);
+      if (edh) t.early_data_header_name = edh;
+      return t;
+    }
+    case 'grpc': {
+      const gs = asRecord(stream.grpcSettings);
+      return { type: 'grpc', service_name: strOf(gs.serviceName ?? gs.service_name) };
+    }
+    case 'h2':
+    case 'http': {
+      const hs = asRecord(stream.httpSettings);
+      const t: Record<string, unknown> = { type: 'http', path: strOf(hs.path) || '/' };
+      const hosts = Array.isArray(hs.host) ? hs.host.map((x) => strOf(x)).filter(Boolean) : strOf(hs.host) ? [strOf(hs.host)] : [];
+      if (hosts.length) t.host = hosts;
+      return t;
+    }
+    case 'httpupgrade': {
+      const hs = asRecord(stream.httpupgradeSettings);
+      const t: Record<string, unknown> = { type: 'httpupgrade', path: strOf(hs.path) || '/' };
+      const h = strOf(hs.host);
+      if (h) t.host = h;
+      return t;
+    }
+    default:
+      throw new LinkError(`xray: unsupported transport: ${network}`);
+  }
+}
+
+/** Convert one Xray outbound (vless/vmess/trojan/shadowsocks/socks/http) to a sing-box outbound. */
+function xrayOutboundToSingBox(o: Record<string, unknown>): Record<string, unknown> | null {
+  const proto = strOf(o.protocol).toLowerCase();
+  const settings = asRecord(o.settings);
+  const stream = asRecord(o.streamSettings);
+  const attach = (ob: Record<string, unknown>, address: string, defaultTls = false): Record<string, unknown> => {
+    const tls = defaultTls && strOf(stream.security).toLowerCase() === '' ? { enabled: true, server_name: address } : xrayTls(stream, address);
+    if (tls) ob.tls = tls;
+    const tr = xrayTransport(stream);
+    if (tr) ob.transport = tr;
+    return ob;
+  };
+  const firstServer = (): Record<string, unknown> => {
+    if (Array.isArray(settings.servers)) return asRecord(settings.servers[0]);
+    return {};
+  };
+  const firstVnext = (): { node: Record<string, unknown>; user: Record<string, unknown> } => {
+    const node = Array.isArray(settings.vnext) ? asRecord(settings.vnext[0]) : {};
+    const user = node && Array.isArray(node.users) ? asRecord(node.users[0]) : {};
+    return { node, user };
+  };
+
+  if (proto === 'vless') {
+    const { node, user } = firstVnext();
+    const address = strOf(node.address ?? settings.address);
+    const port = intOf(node.port ?? settings.port);
+    const id = strOf(user.id ?? settings.id);
+    const enc = strOf(user.encryption ?? settings.encryption);
+    const flow = normalizeFlow(strOf(user.flow ?? settings.flow));
+    if (!address || !id) return null;
+    if (enc && enc.toLowerCase() !== 'none') throw new LinkError(`xray: unsupported vless encryption: ${enc}`);
+    const ob: Record<string, unknown> = { type: 'vless', server: address, server_port: Number.isInteger(port) ? port : 443, uuid: id };
+    if (flow) ob.flow = flow;
+    return attach(ob, address);
+  }
+  if (proto === 'vmess') {
+    const { node, user } = firstVnext();
+    const address = strOf(node.address ?? settings.address);
+    const port = intOf(node.port ?? settings.port);
+    const id = strOf(user.id ?? settings.id);
+    if (!address || !id) return null;
+    const cipher = strOf(user.security ?? settings.security ?? o.security) || 'auto';
+    const alterId = intOf(user.alterId ?? settings.alterId);
+    const ob: Record<string, unknown> = {
+      type: 'vmess',
+      server: address,
+      server_port: Number.isInteger(port) ? port : 443,
+      uuid: id,
+      security: cipher,
+      alter_id: Number.isFinite(alterId) ? alterId : 0,
+    };
+    return attach(ob, address);
+  }
+  if (proto === 'trojan') {
+    const server = firstServer();
+    const address = strOf(settings.address ?? server.address);
+    const port = intOf(settings.port ?? server.port);
+    const password = strOf(settings.password ?? server.password);
+    if (!address || !password) return null;
+    const ob: Record<string, unknown> = { type: 'trojan', server: address, server_port: Number.isInteger(port) ? port : 443, password };
+    return attach(ob, address, true);
+  }
+  if (proto === 'shadowsocks') {
+    const server = firstServer();
+    const address = strOf(settings.address ?? server.address);
+    const port = intOf(settings.port ?? server.port);
+    const rawMethod = strOf(settings.method ?? server.method).toLowerCase();
+    const method = rawMethod === 'chacha20-poly1305' ? 'chacha20-ietf-poly1305' : rawMethod === 'xchacha20-poly1305' ? 'xchacha20-ietf-poly1305' : rawMethod;
+    const password = strOf(settings.password ?? server.password);
+    if (!address || !method || !password) return null;
+    return { type: 'shadowsocks', server: address, server_port: Number.isInteger(port) ? port : 443, method, password };
+  }
+  if (proto === 'socks' || proto === 'http') {
+    const server = firstServer();
+    const address = strOf(settings.address ?? server.address);
+    const port = intOf(settings.port ?? server.port);
+    if (!address) return null;
+    const user = Array.isArray(server.users) ? asRecord(server.users[0]) : {};
+    const username = strOf(settings.user ?? settings.username ?? user.user ?? user.username);
+    const password = strOf(settings.pass ?? settings.password ?? user.pass ?? user.password);
+    const ob: Record<string, unknown> = { type: proto, server: address, server_port: Number.isInteger(port) ? port : 1080 };
+    if (proto === 'socks') ob.version = '5';
+    if (username) ob.username = username;
+    if (password) ob.password = password;
+    return proto === 'http' ? attach(ob, address) : ob;
+  }
+  return null;
+}
+
+const XRAY_PROXY_PROTOCOLS = new Set(['vless', 'vmess', 'trojan', 'shadowsocks', 'socks', 'http']);
+
+/** Parse a full Xray client config (one item of a Happ subscription) into profiles, including balancers. */
+function parseXrayConfig(cfg: Record<string, unknown>): ParseResult {
+  const profiles: ParsedProfile[] = [];
+  const errors: string[] = [];
+  const remarks = strOf(cfg.remarks).trim();
+  const outbounds = (Array.isArray(cfg.outbounds) ? cfg.outbounds : []).map(asRecord);
+  const byTag = new Map<string, Record<string, unknown>>();
+  for (const o of outbounds) {
+    const tag = strOf(o.tag);
+    if (tag && !byTag.has(tag)) byTag.set(tag, o);
+  }
+  const isProxy = (o: Record<string, unknown>): boolean => XRAY_PROXY_PROTOCOLS.has(strOf(o.protocol).toLowerCase());
+  const proxyList = outbounds.filter(isProxy);
+  const convert = (o: Record<string, unknown>): Record<string, unknown> | null => {
+    try {
+      return xrayOutboundToSingBox(o);
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : 'xray: unsupported outbound');
+      return null;
+    }
+  };
+
+  const routing = asRecord(cfg.routing);
+  const balancers = (Array.isArray(routing.balancers) ? routing.balancers : []).map(asRecord);
+  const usedTags = new Set<string>();
+  let groupAdded = false;
+
+  for (const b of balancers) {
+    const selectors = (Array.isArray(b.selector) ? b.selector : []).map((s) => strOf(s)).filter(Boolean);
+    const fallback = strOf(b.fallbackTag);
+    const memberObjs: Record<string, unknown>[] = [];
+    for (const o of proxyList) {
+      const tag = strOf(o.tag);
+      if (!tag) continue;
+      const selected = selectors.some((sel) => tag === sel || tag.startsWith(sel)) || (!!fallback && tag === fallback);
+      if (!selected) continue;
+      usedTags.add(tag);
+      const ob = convert(o);
+      if (ob && typeof ob.server === 'string' && ob.server) memberObjs.push(ob);
+    }
+    if (!memberObjs.length) continue;
+    const name = remarks || strOf(b.tag) || 'Auto';
+    if (memberObjs.length === 1) {
+      const p = profileFromOutbound({ ...memberObjs[0] }, name);
+      if (p) profiles.push(p);
+      else errors.push('xray: unsupported balancer outbound');
+      continue;
+    }
+    const first = profileFromOutbound({ ...memberObjs[0] }, name);
+    if (!first) {
+      errors.push('xray: unsupported balancer outbound');
+      continue;
+    }
+    const group: ServerGroup = { strategy: 'urltest', outbounds: memberObjs };
+    profiles.push({ ...first, group, linkKey: profileLinkKey({ outbound: memberObjs[0], group }) });
+    groupAdded = true;
+    break;
+  }
+  if (groupAdded) return { profiles, errors, routing: null };
+
+  const referenced: string[] = [];
+  for (const raw of Array.isArray(routing.rules) ? routing.rules : []) {
+    const r = asRecord(raw);
+    const t = strOf(r.outboundTag);
+    const o = t ? byTag.get(t) : undefined;
+    if (o && isProxy(o) && !usedTags.has(t) && !referenced.includes(t)) referenced.push(t);
+  }
+  const chosen = referenced.length ? referenced.map((t) => byTag.get(t)!) : proxyList.filter((o) => !usedTags.has(strOf(o.tag)));
+  chosen.forEach((o, i) => {
+    const ob = convert(o);
+    if (!ob) return;
+    let name = remarks;
+    if (name && chosen.length > 1) name = `${remarks} · ${strOf(o.tag) || i + 1}`;
+    if (!name) name = strOf(o.tag) || '';
+    const p = profileFromOutbound(ob, name);
+    if (p) profiles.push(p);
+    else errors.push('xray: unsupported outbound');
+  });
+  if (!profiles.length && !errors.length) errors.push('xray: no proxy outbounds');
+  return { profiles, errors, routing: null };
+}
+
 function parseSingBoxJson(j: unknown): ParseResult {
   const profiles: ParsedProfile[] = [];
   const errors: string[] = [];
@@ -802,6 +1081,10 @@ function parseSingBoxJson(j: unknown): ParseResult {
         } catch (e) {
           errors.push(e instanceof Error ? e.message : 'unsupported outbound object');
         }
+      } else if (isXrayConfig(item)) {
+        const r = parseXrayConfig(item);
+        profiles.push(...r.profiles);
+        errors.push(...r.errors);
       }
     }
     return { profiles, errors };
@@ -812,6 +1095,7 @@ function parseSingBoxJson(j: unknown): ParseResult {
     errors.push('unsupported outbound object');
     return { profiles, errors };
   }
+  if (isXrayConfig(j)) return parseXrayConfig(j);
   if (j && typeof j === 'object') {
     const cfg = j as Record<string, unknown>;
     const arr = Array.isArray(cfg.outbounds) ? cfg.outbounds : [];

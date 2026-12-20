@@ -7,6 +7,7 @@ import type {
   Bootstrap,
   ConnectionsState,
   DetentBridge,
+  EditSubscriptionInput,
   LogLine,
   PingState,
   RulesView,
@@ -311,7 +312,7 @@ export function createMockBridge(): DetentBridge {
         tunnel: snapshot,
         ping,
         traffic: { ...traffic },
-        appInfo: { version: '0.1.5', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Detent', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
+        appInfo: { version: '0.1.6', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Detent', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
         rules: RULES,
       };
     },
@@ -438,6 +439,27 @@ export function createMockBridge(): DetentBridge {
           emitData();
           return { ok: true, data: { added: 1, skipped: 0, subscriptionId: id } };
         }
+        case 'editSubscription': {
+          const sub = subscriptions.find((x) => x.id === cmd.subscriptionId);
+          if (!sub) return { ok: false, error: 'Подписка не найдена' };
+          const p = cmd.patch as EditSubscriptionInput;
+          if (p.url !== undefined) {
+            if (!/^https?:\/\//.test(p.url)) return { ok: false, error: 'Некорректная ссылка' };
+            sub.url = p.url;
+          }
+          if (p.name !== undefined && p.name.trim()) sub.name = p.name.trim();
+          if (p.userAgentPreset !== undefined) sub.userAgentPreset = p.userAgentPreset;
+          if (p.customUserAgent !== undefined) sub.customUserAgent = p.customUserAgent;
+          if (p.sendHwid !== undefined) sub.sendHwid = !!p.sendHwid;
+          if (p.allowInsecureHttp !== undefined) sub.allowInsecureHttp = !!p.allowInsecureHttp;
+          if (p.autoUpdate !== undefined) sub.autoUpdate = !!p.autoUpdate;
+          if (p.updateIntervalMin !== undefined) sub.updateIntervalMin = p.updateIntervalMin;
+          await new Promise((r) => setTimeout(r, 400));
+          sub.lastUpdatedAt = Date.now();
+          sub.lastError = null;
+          emitData();
+          return { ok: true };
+        }
         case 'updateSubscription': {
           await new Promise((r) => setTimeout(r, 800));
           const sub = subscriptions.find((x) => x.id === cmd.subscriptionId);
@@ -518,7 +540,7 @@ export function createMockBridge(): DetentBridge {
         case 'checkUpdate':
           return {
             ok: true,
-            data: { current: '0.1.5', latest: '0.1.5', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
+            data: { current: '0.1.6', latest: '0.1.6', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
           };
         case 'installUpdate':
           return { ok: true };

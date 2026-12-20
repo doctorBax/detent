@@ -71,12 +71,14 @@ export function SettingsConnection() {
   const settings = useStore((s) => s.settings);
   const appInfo = useStore((s) => s.appInfo);
   const android = isAndroid();
+  // macOS port runs system-proxy mode only (no TUN/root helper yet) and has no kill switch.
+  const mac = appInfo.platform === 'darwin';
   const patch = usePatch();
 
   return (
     <SectionPush title={t('settings.sectionConnection')} back={t('action.back')} onBack={() => store.push(null)}>
       <div className="group">
-        {!android && (
+        {!android && !mac && (
           <div className="setting-block">
             <div className="setting-block__title">{t('settings.mode')}</div>
             <Segmented<ConnectionMode>
@@ -91,13 +93,15 @@ export function SettingsConnection() {
             {settings.connectionMode === 'tun' && <div className="setting-block__hint">{t('settings.modeTunHint')}</div>}
           </div>
         )}
-        <div className="row-tap">
-          <div className="row-tap__label">
-            {t('settings.killSwitch')}
-            <div className="row-tap__hint">{t('settings.killSwitchHint')}</div>
+        {!mac && (
+          <div className="row-tap">
+            <div className="row-tap__label">
+              {t('settings.killSwitch')}
+              <div className="row-tap__hint">{t('settings.killSwitchHint')}</div>
+            </div>
+            <Switch checked={settings.killSwitch} onChange={(v) => patch({ killSwitch: v })} label={t('settings.killSwitch')} />
           </div>
-          <Switch checked={settings.killSwitch} onChange={(v) => patch({ killSwitch: v })} label={t('settings.killSwitch')} />
-        </div>
+        )}
         <div className="row-tap">
           <div className="row-tap__label">
             {t('settings.autoReconnect')}
@@ -403,6 +407,7 @@ export function SettingsAbout() {
     store.toast(t('update.downloading'));
     const res = await store.command({ type: 'installUpdate', url: info.assetUrl });
     if (!res.ok) store.toast(t('update.downloadFailed', { err: res.error ?? 'error' }), 'error');
+    else if ((res.data as { manualInstall?: boolean } | undefined)?.manualInstall) store.toast(t('update.dmgOpened'));
   };
 
   const onCheckUpdate = async () => {

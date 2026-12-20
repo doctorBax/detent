@@ -1,5 +1,5 @@
-// Windows system proxy (HKCU Internet Settings) — verified against Windows 11 in research/windows-spec.md.
-// Registry contract:
+// System proxy facade: Windows (HKCU Internet Settings) and macOS (`networksetup`).
+// Windows registry contract:
 //   ProxyEnable=1 is mandatory; ProxyServer=127.0.0.1:<port>; ProxyOverride bypasses local names;
 //   AutoConfigURL (PAC) wins over the manual proxy in Chromium, so it is snapshotted and removed while active.
 // After writing, WinINET must be notified (InternetSetOptionW 39 + 37) — done by the bundled notify-wininet.exe.
@@ -7,14 +7,28 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
+import {
+  enableProxyMac,
+  isProxyPointingAtMac,
+  restoreProxyMac,
+  snapshotProxyMac,
+  type MacProxySnapshot,
+} from './sysproxy-mac';
 
 const REG = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'reg.exe');
 const KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';
 const NAMES = ['ProxyEnable', 'ProxyServer', 'ProxyOverride', 'AutoConfigURL'] as const;
 type Name = (typeof NAMES)[number];
 export type RegVal = { type: 'REG_DWORD' | 'REG_SZ'; data: string };
-export type ProxySnapshot = Record<Name, RegVal | null>;
+export type WinProxySnapshot = Record<Name, RegVal | null>;
+export type ProxySnapshot = WinProxySnapshot | MacProxySnapshot;
 export const PROXY_OVERRIDE = '<local>;localhost;127.0.0.1;::1';
+
+function isMacSnapshot(snap: ProxySnapshot | null | undefined): snap is MacProxySnapshot {
+  return !!snap && (snap as { platform?: unknown }).platform === 'darwin';
+}
+
+const isMac = () => process.platform === 'darwin';
 
 export function notifyExePath(binDir: string): string {
   return path.join(binDir, 'notify-wininet.exe');
@@ -54,13 +68,19 @@ function notify(binDir: string): void {
 }
 
 export function snapshotProxy(): ProxySnapshot {
-  return Object.fromEntries(NAMES.map((n) => [n, query(n)])) as ProxySnapshot;
+  if (isMac()) return snapshotProxyMac();
+  return Object.fromEntries(NAMES.map((n) => [n, query(n)])) as WinProxySnapshot;
 }
 
 /** Exact restore including absent values. */
 export function restoreProxy(snap: ProxySnapshot, binDir: string): void {
+  if (isMacSnapshot(snap)) {
+    restoreProxyMac(snap);
+    return;
+  }
+  const win = snap as WinProxySnapshot;
   for (const n of NAMES) {
-    const v = snap[n];
+    const v = win[n];
     if (v) add(n, v.type, v.data);
     else del(n);
   }
@@ -79,8 +99,9 @@ export interface ActiveProxyMarker {
  * which the caller MUST persist (crash safety) and pass to restoreProxy on disconnect/quit.
  */
 export function enableProxy(port: number, binDir: string): { snap: ProxySnapshot; hostPort: string } {
+  if (isMac()) return enableProxyMac(port);
   const hostPort = `127.0.0.1:${port}`;
-  const snap = snapshotProxy();
+  const snap = snapshotProxy() as WinProxySnapshot;
   try {
     add('ProxyEnable', 'REG_DWORD', '1');
     add('ProxyServer', 'REG_SZ', hostPort);
@@ -102,6 +123,7 @@ export function enableProxy(port: number, binDir: string): { snap: ProxySnapshot
 }
 
 export function isProxyPointingAt(hostPort: string): boolean {
+  if (isMac()) return isProxyPointingAtMac(hostPort);
   const en = query('ProxyEnable');
   const srv = query('ProxyServer');
   return !!en && en.data === '0x1' && !!srv && srv.data === hostPort;

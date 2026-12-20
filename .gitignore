@@ -16,5 +16,6 @@ android/app/build/
 android/libs/
 android/keystore/
 resources/bin/*.exe
+resources/bin-darwin/
 *.idsig
 *.blockmap

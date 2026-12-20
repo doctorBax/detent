@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Detent</h1>
-<p align="center">VPN-клиент для <b>sing-box</b> для Windows и Android</p>
+<p align="center">VPN-клиент для <b>sing-box</b> для Windows, macOS и Android</p>
 
 ---
 
@@ -19,8 +19,8 @@
 
 ## Возможности
 
-- **Один интерфейс на ПК и Android.** Windows: Electron + React + TypeScript. Android: WebView с тем же React-интерфейсом и встроенный `libbox` (VpnService).
-- **Ядро — `sing-box v1.14.9`.** Режимы TUN и системного прокси на Windows; на Android всегда TUN.
+- **Один интерфейс на ПК и Android.** Windows и macOS: Electron + React + TypeScript. Android: WebView с тем же React-интерфейсом и встроенный `libbox` (VpnService).
+- **Ядро — `sing-box v1.14.9`.** Режимы TUN и системного прокси на Windows; на macOS — системный прокси (TUN появится позже); на Android всегда TUN.
 - **Профили.** Подписки по URL с автообновлением, ссылки `vless://`, `vmess://`, `trojan://`, `ss://`, `hysteria2://`, `tuic://`, `wireguard://`, импорт JSON sing-box, YAML Clash и текстовых списков.
 - **Маршрутизация.** Умный режим (RU-домены и RU-IP напрямую, реклама в блок, остальное в туннель), весь трафик, по правилам с переключателями, из правил подписки. Правила по приложениям на Windows.
 - **Стабильность.** Авто-переключение при недоступности сервера, авто-переподключение при смене сети, ожидание сети без смены сервера, kill switch.
@@ -35,10 +35,12 @@
 
 | Платформа | Файл |
 | --- | --- |
-| Windows (x64) | `Detent-Setup-0.1.5.exe` |
-| Android (arm64-v8a, armeabi-v7a) | `Detent-android-0.1.5.apk` |
+| Windows (x64) | `Detent-Setup-0.1.6.exe` |
+| macOS (Apple Silicon / Intel) | `Detent-<версия>-arm64.dmg` / `Detent-<версия>-x64.dmg` — собираются workflow «Build macOS DMG» |
+| Android (arm64-v8a, armeabi-v7a) | `Detent-android-0.1.6.apk` |
 
 - Установщик Windows не подписан сертификатом: SmartScreen может показать предупреждение — выберите «Подробнее → Выполнить в любом случае».
+- DMG для macOS подписан ad-hoc (без Apple Developer ID): при первом запуске откройте «Системные настройки → Конфиденциальность и безопасность → Всё равно открыть» (или правый клик по Detent → «Открыть»).
 - APK подписан собственным ключом и не публикуется в Google Play. При установке разрешите установку из неизвестных источников.
 
 ## Сборка
@@ -50,6 +52,9 @@ npm install
 npm start          # собрать и запустить Electron
 npm run build      # main + renderer
 npm run dist:win   # установщик Windows → release/Detent-Setup-<версия>.exe
+npm run dist:mac   # DMG для текущей архитектуры macOS → release/Detent-<версия>-<arch>.dmg (только на Mac; скачивает sing-box под macOS)
+npm run dist:mac:arm64  # Apple Silicon DMG
+npm run dist:mac:x64    # Intel DMG
 npm run dist:android  # APK → release/Detent-android-<версия>.apk (нужны JDK 17 и Android SDK, см. android/README.md)
 npm test           # юнит-тесты
 npm run test:android  # UI и мост Android в Chrome с mock-мостом
@@ -65,6 +70,14 @@ npm run typecheck
 | `npm run shots` | Скриншоты состояний интерфейса (нужен запущенный `dev:web`) |
 | `npm run test:e2e` | E2E на настоящем Electron + sing-box + локальных серверах |
 | `npm run icons` | Пересборка иконок приложения, трея и Android |
+
+## macOS
+
+- Тот же Electron-интерфейс, анимации, трей в строке меню и все функции (подписки, Xray-балансеры, маршрутизация, статистика, обновления).
+- Подключение работает в режиме системного прокси: при включении Detent выставляет HTTP/HTTPS/SOCKS-прокси на `127.0.0.1:<порт>` через `networksetup` и восстанавливает прежние настройки при отключении/выходе. macOS может запросить пароль администратора.
+- TUN-режим на macOS пока не реализован (в настройках он скрыт, приложение всегда использует системный прокси).
+- Сборка DMG — `npm run dist:mac:arm64` / `dist:mac:x64` на Mac или через GitHub Actions workflow [`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml) (результат — артефакт `Detent-macos-<arch>`).
+- Без Apple Developer ID приложение подписано ad-hoc: первый запуск — через «Всё равно открыть» в настройках безопасности.
 
 ## Android
 

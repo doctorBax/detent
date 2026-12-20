@@ -453,3 +453,58 @@ describe('buildConfig', () => {
     expect(plain.ruleViews.rules[plain.ruleViews.rules.length - 1].detail).toBe('весь трафик через туннель');
   });
 });
+
+describe('buildConfig auto balancer group', () => {
+  it('emits a urltest outbound over its members and passes sing-box check', () => {
+    const member = (path: string) => ({
+      type: 'vless',
+      server: 'vpn.example.com',
+      server_port: 443,
+      uuid: 'bf000d23-0752-40b4-affe-68f7707a9661',
+      tls: { enabled: true, server_name: 'vpn.example.com' },
+      transport: { type: 'ws', path, headers: { Host: 'vpn.example.com' } },
+    });
+    const auto: ServerProfile = {
+      id: 'auto1',
+      subscriptionId: 'sub1',
+      name: '🇪🇺Авто',
+      type: 'vless',
+      server: 'vpn.example.com',
+      port: 443,
+      outbound: member('/lab/cascade'),
+      group: { strategy: 'urltest', outbounds: [member('/lab/cascade'), member('/lab/germany')] },
+      pinned: false,
+      hidden: false,
+      order: 0,
+      lastUsedAt: null,
+      lastDelayMs: null,
+      lastProbeAt: null,
+      countryCode: 'EU',
+    };
+    const built = buildConfig({
+      servers: [auto],
+      settings: { routingMode: 'smart', connectionMode: 'system-proxy' },
+      mode: 'tunnel',
+      proxyPort: 2080,
+      clashPort: 19191,
+      clashSecret: 'secret',
+      cachePath: null,
+      logLevel: 'warn',
+      defaultServerId: 'auto1',
+      includeRuleSets: false,
+    });
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    expect(r.ok).toBe(true);
+    const cfg = built.config as any;
+    const tag = serverTag('auto1');
+    expect(built.tagByServerId.auto1).toBe(tag);
+    expect(cfg.outbounds[0]).toMatchObject({ type: 'selector', tag: 'proxy', default: tag });
+    expect(cfg.outbounds[0].outbounds).toContain(tag);
+    const group = cfg.outbounds.find((o: any) => o.type === 'urltest');
+    expect(group).toMatchObject({ tag, outbounds: [`${tag}-m0`, `${tag}-m1`] });
+    const members = cfg.outbounds.filter((o: any) => o.tag === `${tag}-m0` || o.tag === `${tag}-m1`);
+    expect(members.map((o: any) => o.transport.path).sort()).toEqual(['/lab/cascade', '/lab/germany']);
+    expect(cfg.outbounds[0].outbounds).not.toContain(`${tag}-m0`);
+  });
+});

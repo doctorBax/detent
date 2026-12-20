@@ -1,7 +1,7 @@
 // Pure profile merging logic: identity-preserving subscription refresh + manual imports/dedupe.
 import crypto from 'node:crypto';
 import { MAX_UPDATE_INTERVAL_MIN, type ServerProfile, type Subscription } from '../../shared/types';
-import { linkKeyOf, type ParsedProfile } from './links';
+import { profileLinkKey, type ParsedProfile } from './links';
 
 export function serverIdForSubscription(subscriptionId: string, linkKey: string): string {
   return 's' + crypto.createHash('sha1').update(`${subscriptionId}|${linkKey}`).digest('hex').slice(0, 12);
@@ -18,7 +18,7 @@ export function serverIdForManual(linkKey: string): string {
 export function mergeSubscriptionProfiles(existing: ServerProfile[], subscriptionId: string, parsed: ParsedProfile[]): { servers: ServerProfile[]; added: number; removed: number; skipped: number } {
   const oldForSub = existing.filter((s) => s.subscriptionId === subscriptionId);
   const others = existing.filter((s) => s.subscriptionId !== subscriptionId);
-  const byKey = new Map(oldForSub.map((s) => [linkKeyOf(s.outbound), s]));
+  const byKey = new Map(oldForSub.map((s) => [profileLinkKey(s), s]));
   const used = new Set<string>();
   const seenKeys = new Set<string>();
   const next: ServerProfile[] = [];
@@ -42,6 +42,7 @@ export function mergeSubscriptionProfiles(existing: ServerProfile[], subscriptio
         server: p.server,
         port: p.port,
         outbound: p.outbound,
+        group: p.group ?? null,
         order: index,
         hidden: prev.hidden,
       });
@@ -55,6 +56,7 @@ export function mergeSubscriptionProfiles(existing: ServerProfile[], subscriptio
         server: p.server,
         port: p.port,
         outbound: p.outbound,
+        group: p.group ?? null,
         pinned: false,
         hidden: false,
         order: index,
@@ -71,7 +73,7 @@ export function mergeSubscriptionProfiles(existing: ServerProfile[], subscriptio
 
 /** Append manual profiles, skipping ones whose connection already exists in the manual pool. */
 export function appendManualProfiles(existing: ServerProfile[], parsed: ParsedProfile[]): { servers: ServerProfile[]; added: number; skipped: number } {
-  const known = new Set(existing.filter((s) => s.subscriptionId == null).map((s) => linkKeyOf(s.outbound)));
+  const known = new Set(existing.filter((s) => s.subscriptionId == null).map((s) => profileLinkKey(s)));
   const next = [...existing];
   let added = 0;
   let skipped = 0;
@@ -90,6 +92,7 @@ export function appendManualProfiles(existing: ServerProfile[], parsed: ParsedPr
       server: p.server,
       port: p.port,
       outbound: p.outbound,
+      group: p.group ?? null,
       pinned: false,
       hidden: false,
       order: order++,

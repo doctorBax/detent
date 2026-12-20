@@ -490,3 +490,95 @@ describe('regressions found by review (links & config imports)', () => {
     expect(r.routing).toBeNull();
   });
 });
+
+describe('Xray subscription configs (Happ-style array with balancer)', () => {
+  const vless = (tag: string, path: string) => ({
+    tag,
+    protocol: 'vless',
+    settings: { address: 'vpn.example.com', port: 443, id: UUID, encryption: 'none', level: 8 },
+    streamSettings: {
+      network: 'ws',
+      security: 'tls',
+      tlsSettings: { serverName: 'vpn.example.com' },
+      wsSettings: { host: 'vpn.example.com', path, headers: {} },
+    },
+  });
+  const base = { inbounds: [], log: {}, dns: {} };
+  const body = [
+    {
+      ...base,
+      remarks: '🇪🇺Авто',
+      outbounds: [
+        vless('bal-1-vless', '/lab/cascade'),
+        vless('bal-1-vless-2', '/lab/germany'),
+        { tag: 'direct', protocol: 'freedom', settings: {} },
+        { tag: 'block', protocol: 'blackhole', settings: {} },
+      ],
+      routing: {
+        balancers: [{ tag: 'balancer', selector: ['bal-1-'], fallbackTag: 'bal-1-vless', strategy: { type: 'leastLoad' } }],
+        rules: [{ type: 'field', network: 'tcp,udp', balancerTag: 'balancer' }],
+      },
+    },
+    {
+      ...base,
+      remarks: '🇳🇱Нидерланды',
+      outbounds: [vless('proxy', '/lab/cascade'), { tag: 'direct', protocol: 'freedom', settings: {} }],
+      routing: { rules: [{ type: 'field', network: 'tcp,udp', outboundTag: 'proxy' }] },
+    },
+    {
+      ...base,
+      remarks: '🇩🇪Германия',
+      outbounds: [vless('proxy', '/lab/germany'), { tag: 'direct', protocol: 'freedom', settings: {} }],
+      routing: { rules: [{ type: 'field', network: 'tcp,udp', outboundTag: 'proxy' }] },
+    },
+  ];
+
+  it('imports every config and turns the balancer into an auto group', () => {
+    const r = parseLinks(JSON.stringify(body));
+    expect(r.errors).toEqual([]);
+    expect(r.profiles.map((p) => p.name)).toEqual(['🇪🇺Авто', '🇳🇱Нидерланды', '🇩🇪Германия']);
+
+    const auto = r.profiles[0];
+    expect(auto.type).toBe('vless');
+    expect(auto.server).toBe('vpn.example.com');
+    expect(auto.port).toBe(443);
+    expect(auto.outbound).toMatchObject({
+      type: 'vless',
+      server: 'vpn.example.com',
+      server_port: 443,
+      uuid: UUID,
+      tls: { enabled: true, server_name: 'vpn.example.com' },
+      transport: { type: 'ws', path: '/lab/cascade', headers: { Host: 'vpn.example.com' } },
+    });
+    expect(auto.group?.strategy).toBe('urltest');
+    expect(auto.group?.outbounds).toHaveLength(2);
+    expect(auto.group?.outbounds[1]).toMatchObject({ transport: { type: 'ws', path: '/lab/germany' } });
+
+    expect(r.profiles[1].outbound).toMatchObject({ transport: { type: 'ws', path: '/lab/cascade' } });
+    expect(r.profiles[2].outbound).toMatchObject({ transport: { type: 'ws', path: '/lab/germany' } });
+    expect(r.profiles[1].group ?? null).toBeNull();
+
+    // The group has its own identity so the explicit NL/DE entries are not deduplicated away.
+    expect(new Set(r.profiles.map((p) => p.linkKey)).size).toBe(3);
+  });
+
+  it('also accepts the nested vnext/users Xray outbound shape', () => {
+    const cfg = {
+      ...base,
+      remarks: 'Nested',
+      outbounds: [
+        {
+          tag: 'proxy',
+          protocol: 'vless',
+          settings: { vnext: [{ address: 'n.example.com', port: 8443, users: [{ id: UUID, encryption: 'none' }] }] },
+          streamSettings: { network: 'ws', security: 'tls', tlsSettings: { serverName: 'n.example.com' }, wsSettings: { path: '/ws' } },
+        },
+      ],
+      routing: { rules: [{ type: 'field', outboundTag: 'proxy' }] },
+    };
+    const r = parseLinks(JSON.stringify(cfg));
+    expect(r.errors).toEqual([]);
+    expect(r.profiles).toHaveLength(1);
+    expect(r.profiles[0].outbound).toMatchObject({ server: 'n.example.com', server_port: 8443, transport: { type: 'ws', path: '/ws' } });
+  });
+});

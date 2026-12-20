@@ -136,6 +136,41 @@ public class MainActivity extends Activity implements Events.Sink {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // The WebView can be frozen while the app is in the background and miss network/VPN events;
+        // let the bridge re-check the live state when the user returns to the app.
+        WebView w = webView;
+        if (w != null && pageLoaded) {
+            try {
+                w.evaluateJavascript("window.__detentResume&&window.__detentResume()", null);
+            } catch (Throwable ignored) {
+                /* ignore */
+            }
+        }
+    }
+
+    /** True when at least one upstream (non-VPN) internet network is currently available. */
+    private boolean hasUpstreamNetwork() {
+        synchronized (networkLock) {
+            if (!upstreamNetworks.isEmpty()) return true;
+        }
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network[] all = cm.getAllNetworks();
+            if (all != null) {
+                for (Network n : all) {
+                    if (isUpstream(cm, n)) return true;
+                }
+            }
+        } catch (Throwable ignored) {
+            /* ignore */
+        }
+        return false;
+    }
+
     private void dispatchPendingToggle() {
         if (!pendingTileToggle || !pageLoaded) return;
         WebView w = webView;
@@ -491,7 +526,7 @@ public class MainActivity extends Activity implements Events.Sink {
         public String getInfo() {
             JSONObject o = new JSONObject();
             try {
-                o.put("version", "0.1.5");
+                o.put("version", "0.1.6");
                 o.put("coreVersion", LibboxInit.coreVersion());
                 o.put("filesDir", getFilesDir().getAbsolutePath());
                 o.put("sdkInt", Build.VERSION.SDK_INT);
@@ -603,6 +638,11 @@ public class MainActivity extends Activity implements Events.Sink {
         @JavascriptInterface
         public String vpnStatus() {
             return DetentVpnService.statusJson().toString();
+        }
+
+        @JavascriptInterface
+        public boolean networkStatus() {
+            return MainActivity.this.hasUpstreamNetwork();
         }
 
         @JavascriptInterface

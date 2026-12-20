@@ -154,12 +154,14 @@ export function App() {
     const root = document.documentElement;
     root.dataset.theme = theme;
     root.dataset.accent = settings.accentColor;
+    // Lets CSS adapt the hidden-titlebar chrome (macOS traffic lights sit left, Windows controls right).
+    root.dataset.platform = appInfo.platform;
     // Legacy mirror for old scripts/tests; the UI itself reads data-accent.
     root.dataset.greenAccent = String(settings.accentColor !== 'mono');
     root.lang = lang;
     root.classList.toggle('is-electron', !isMock && ready);
     void store.command({ type: 'windowTheme', theme });
-  }, [theme, settings.accentColor, lang, isMock, ready]);
+  }, [theme, settings.accentColor, lang, appInfo.platform, isMock, ready]);
 
   return (
     <I18nProvider lang={lang}>

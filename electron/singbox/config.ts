@@ -351,6 +351,29 @@ export function buildConfig(opts: BuildOptions): BuiltConfig {
     const tag = serverTag(s.id);
     tagByServerId[s.id] = tag;
     serverIdByTag[tag] = s.id;
+    // Xray balancer ("auto"): run sing-box urltest over the member outbounds. Member tags are
+    // referenced only by the group; the selector still switches to the group by its single tag.
+    const groupMembers = (s.group?.outbounds ?? []).filter((o) => !!o && typeof o === 'object' && !isEndpointOutbound(o));
+    if (groupMembers.length > 0) {
+      const groupTags: string[] = [];
+      groupMembers.forEach((m, i) => {
+        const memberTag = `${tag}-m${i}`;
+        outbounds.push({ ...m, tag: memberTag });
+        groupTags.push(memberTag);
+      });
+      outbounds.push({
+        type: 'urltest',
+        tag,
+        outbounds: groupTags,
+        url: PROBE_URL_PRIMARY,
+        interval: '3m',
+        tolerance: 50,
+        idle_timeout: '30m',
+        interrupt_exist_connections: false,
+      });
+      memberTags.push(tag);
+      continue;
+    }
     const base = { ...s.outbound, tag };
     if (isEndpointOutbound(base)) {
       endpoints.push(base);

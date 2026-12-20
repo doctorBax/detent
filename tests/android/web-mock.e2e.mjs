@@ -87,10 +87,10 @@ const MOCK_INIT = `
     httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false, serverNames: [],
     connections: ${JSON.stringify(INIT_CONNS)}, downloadTotal: 1073741824, uploadTotal: 52428800,
     themes: [], openUrls: [], exited: false,
-    info: { version: '0.1.5', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
+    info: { version: '0.1.6', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
   };
   window.__test = test;
-  window.__detentTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120, networkCooldownMs: 700 };
+  window.__detentTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120, networkCooldownMs: 700, waitingRetryMs: 600 };
   const emit = (type, obj) => setTimeout(() => window.__detentFromNative && window.__detentFromNative(type, JSON.stringify(obj)), 15);
   window.__mockEmit = emit;
   window.DetentNative = {
@@ -225,7 +225,7 @@ try {
   await step('3. subscription headers/HWID, rows, quota, probe keep-alive config/targets', async () => {
     const call = await page.evaluate(() => window.__test.httpCalls.find((c) => c.kind === 'sub'));
     assert(call.url === 'https://sub.example/sub', `normalized url: ${call.url}`);
-    assert(/^Detent\/0\.1\.5/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
+    assert(/^Detent\/0\.1\.6/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
     assert(typeof call.headers['x-hwid'] === 'string' && call.headers['x-hwid'].length === 16, 'hwid header sent');
     assert((await txt('.sub-head__name')) === 'Моя подписка', 'title from profile-title base64');
     const meta = await txt('.sub-head__usage-text');
@@ -773,6 +773,26 @@ try {
     assert((await page.evaluate(() => window.__test.vpnStarts.length)) === startsAfter, 'no extra reconnect while healthy');
     await click('.round-ctl');
     await waitFor(async () => (await txt('.home__state-text')) === 'Отключено', 'disconnected');
+  });
+
+  await step('9b. offline event with a live tunnel recovers via probe/resume without restarting VPN', async () => {
+    await click('.round-ctl');
+    await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'connected before offline test');
+    const starts = await page.evaluate(() => window.__test.vpnStarts.length);
+    // Only the offline event arrives (the online notification is "lost" while WebView was frozen).
+    await page.evaluate(() => window.__detentFromNative('network', JSON.stringify({ online: false, changed: true })));
+    await waitFor(async () => (await txt('.home__state-text')).includes('Нет сети'), 'waiting-network state shown');
+    await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'probe recovered the connected state', 4000);
+    assert((await page.evaluate(() => window.__test.vpnStarts.length)) === starts, 'probe recovery did not restart the VPN');
+    // Returning to the app (onResume hook) recovers immediately even before the retry timer fires.
+    await page.evaluate(() => {
+      window.__detentFromNative('network', JSON.stringify({ online: false, changed: true }));
+      window.__detentResume && window.__detentResume();
+    });
+    await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'resume hook recovered the connected state', 3000);
+    assert((await page.evaluate(() => window.__test.vpnStarts.length)) === starts, 'resume recovery did not restart the VPN');
+    await click('.round-ctl');
+    await waitFor(async () => (await txt('.home__state-text')) === 'Отключено', 'disconnected after offline test');
   });
 
   await step('10. server context menu (Android ⋮): pin moves to "Закреплённые", hide/unhide group, delete manual server', async () => {

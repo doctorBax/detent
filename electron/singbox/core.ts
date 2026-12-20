@@ -538,7 +538,8 @@ export class CoreManager implements CorePort {
       setTimeout(() => {
         if (!settled && child.pid) {
           try {
-            spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 3000 });
+            if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 3000 });
+            else child.kill('SIGKILL');
           } catch {
             /* ignore */
           }

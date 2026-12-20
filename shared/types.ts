@@ -12,6 +12,15 @@ export type ProtocolType =
   | 'socks'
   | 'http';
 
+/**
+ * Load-balanced "auto" server parsed from an Xray subscription balancer (leastLoad).
+ * The app runs it as a sing-box `urltest` group over the member outbounds.
+ */
+export interface ServerGroup {
+  strategy: 'urltest';
+  outbounds: Record<string, unknown>[];
+}
+
 export interface ServerProfile {
   id: string;
   subscriptionId: string | null;
@@ -21,6 +30,8 @@ export interface ServerProfile {
   port: number;
   /** Complete sing-box outbound object (without `tag` — tag is assigned at build time). */
   outbound: Record<string, unknown>;
+  /** Set when this profile is an auto-balancer group; `outbound` mirrors the first member. */
+  group?: ServerGroup | null;
   pinned: boolean;
   hidden: boolean;
   /** Position within its subscription (or global order for manual servers). */
@@ -409,6 +420,17 @@ export interface AddSubscriptionInput {
   updateIntervalMin?: number;
 }
 
+export interface EditSubscriptionInput {
+  url?: string;
+  name?: string;
+  userAgentPreset?: UaPreset;
+  customUserAgent?: string | null;
+  sendHwid?: boolean;
+  allowInsecureHttp?: boolean;
+  autoUpdate?: boolean;
+  updateIntervalMin?: number;
+}
+
 export interface ImportResult {
   ok: boolean;
   added: number;
@@ -439,6 +461,7 @@ export type RendererCommand =
   | { type: 'pingAll' }
   | { type: 'pingServer'; serverId: string }
   | { type: 'addSubscription'; input: AddSubscriptionInput }
+  | { type: 'editSubscription'; subscriptionId: string; patch: EditSubscriptionInput }
   | { type: 'updateSubscription'; subscriptionId: string }
   | { type: 'updateAllSubscriptions' }
   | { type: 'removeSubscription'; subscriptionId: string }

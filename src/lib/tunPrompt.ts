@@ -10,7 +10,7 @@ import { isAndroid } from './platform';
  */
 export function applyRoutingMode(mode: RoutingMode, settings: AppSettings, appInfo: AppInfo, t: TFunc): void {
   if (mode === settings.routingMode) return;
-  if (mode === 'all' && settings.connectionMode === 'system-proxy' && !isAndroid()) {
+  if (mode === 'all' && settings.connectionMode === 'system-proxy' && !isAndroid() && appInfo.platform !== 'darwin') {
     store.askConfirm({
       message: t(appInfo.isElevated ? 'tun.promptAllElevated' : 'tun.promptAll'),
       confirmLabel: t('confirm.ok'),
@@ -30,6 +30,7 @@ export function applyRoutingMode(mode: RoutingMode, settings: AppSettings, appIn
  */
 export function applyConnectionMode(mode: ConnectionMode, settings: AppSettings, appInfo: AppInfo, t: TFunc): void {
   if (mode === settings.connectionMode) return;
+  if (appInfo.platform === 'darwin') return; // macOS port: system proxy only
   if (mode === 'tun' && !appInfo.isElevated && !isAndroid()) {
     store.askConfirm({
       message: t('tun.promptAdmin'),
