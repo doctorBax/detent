@@ -719,7 +719,7 @@ public class MainActivity extends Activity implements Events.Sink {
         public String getInfo() {
             JSONObject o = new JSONObject();
             try {
-                o.put("version", "0.1.16");
+                o.put("version", "0.1.17");
                 o.put("coreVersion", LibboxInit.coreVersion());
                 o.put("filesDir", getFilesDir().getAbsolutePath());
                 o.put("sdkInt", Build.VERSION.SDK_INT);
