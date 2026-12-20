@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { AccentColor, PingState, ServerProfile, TunnelPhase, TunnelSnapshot } from '@shared/types';
 import { Icon } from './Icon';
 import { OrbLabelCanvas, OrbSphere, type OrbLabel } from './Orb';
-import { FlagTile, Spinner } from './ui';
+import { FlagTile } from './ui';
 import { useI18n } from '../i18n';
 import { classNames, formatPing, formatTimer, pingTone, splitServerTitle, stripFlag } from '../lib/format';
 
@@ -130,7 +130,6 @@ export function CapsuleControl({
 }) {
   const { t } = useI18n();
   const tone = phaseTone(tunnel.phase);
-  const busy = isBusy(tunnel.phase);
   let text = t('action.connect');
   if (tunnel.phase === 'connecting') text = t('phase.connecting');
   else if (tunnel.phase === 'switching')
@@ -153,15 +152,6 @@ export function CapsuleControl({
       disabled={tunnel.phase === 'disconnecting'}
       aria-label={text}
     >
-      {busy && tunnel.phase !== 'disconnecting' ? (
-        <Spinner small />
-      ) : tunnel.phase === 'disconnected' ? (
-        <Icon name="power" size={21} stroke={1.9} />
-      ) : tunnel.phase === 'waiting-network' ? (
-        <Icon name="wifi-off" size={21} stroke={1.8} />
-      ) : tunnel.phase === 'failed' ? (
-        <Icon name="refresh" size={20} stroke={1.9} />
-      ) : null}
       <span className="capsule-ctl__label">{text}</span>
     </button>
   );
