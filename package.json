@@ -1,11 +1,11 @@
 {
-  "name": "detent",
-  "productName": "Detent",
+  "name": "dizo",
+  "productName": "Dizo",
   "version": "0.1.6",
-  "description": "Detent — a calm, precise VPN client for sing-box",
+  "description": "Dizo — a calm, precise VPN client for sing-box",
   "private": true,
   "main": "dist/main/index.cjs",
-  "author": "Detent",
+  "author": "Dizo",
   "license": "MIT",
   "scripts": {
     "build:main": "node scripts/build-main.mjs",

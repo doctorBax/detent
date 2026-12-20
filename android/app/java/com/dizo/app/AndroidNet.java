@@ -1,4 +1,4 @@
-package com.detent.app;
+package com.dizo.app;
 
 import android.content.Context;
 import android.net.ConnectivityManager;
@@ -39,7 +39,7 @@ import io.nekohasekai.libbox.NetworkInterfaceIterator;
  * registerBestMatchingNetworkCallback on API 31+), the same way the upstream Android client does.
  */
 final class AndroidNet {
-    private static final String TAG = "DetentNet";
+    private static final String TAG = "DizoNet";
     private static final int REGISTER_WAIT_MS = 3000;
 
     private static volatile Context appContext;
@@ -273,7 +273,7 @@ final class AndroidNet {
             if (cm == null) throw new IllegalStateException("no ConnectivityManager");
             final CountDownLatch firstReport = new CountDownLatch(1);
             final AtomicBoolean firstDone = new AtomicBoolean(false);
-            HandlerThread ht = new HandlerThread("detent-net");
+            HandlerThread ht = new HandlerThread("dizo-net");
             ht.start();
             thread = ht;
             Handler handler = new Handler(ht.getLooper());

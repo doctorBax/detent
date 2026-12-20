@@ -1,4 +1,4 @@
-package com.detent.app;
+package com.dizo.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -43,18 +43,18 @@ import io.nekohasekai.libbox.TunOptions;
  * tun fd (openTun) -> VpnService.Builder.establish(). libbox calls autoDetectInterfaceControl(fd) for
  * its own sockets so they are protected from the tunnel (VpnService.protect).
  */
-public class DetentVpnService extends VpnService implements CommandServerHandler, PlatformDefaults {
-    static final String TAG = "DetentVpn";
-    static final String ACTION_START = "com.detent.app.action.VPN_START";
-    static final String ACTION_STOP = "com.detent.app.action.VPN_STOP";
-    static final String ACTION_IDLE = "com.detent.app.action.VPN_IDLE";
+public class DizoVpnService extends VpnService implements CommandServerHandler, PlatformDefaults {
+    static final String TAG = "DizoVpn";
+    static final String ACTION_START = "com.dizo.app.action.VPN_START";
+    static final String ACTION_STOP = "com.dizo.app.action.VPN_STOP";
+    static final String ACTION_IDLE = "com.dizo.app.action.VPN_IDLE";
     static final String EXTRA_CONFIG = "config";
     static final String EXTRA_CLASH_PORT = "clash_port";
     static final String EXTRA_KILL_SWITCH = "kill_switch";
-    private static final String CHANNEL_ID = "detent_vpn";
+    private static final String CHANNEL_ID = "dizo_vpn";
     private static final int NOTIF_ID = 101;
 
-    private static volatile DetentVpnService instance;
+    private static volatile DizoVpnService instance;
     static volatile String state = "disconnected";
     static volatile long since = 0;
     static volatile String lastError = null;
@@ -92,10 +92,10 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
         state = newState;
         lastError = error;
         if ("disconnected".equals(newState) || "failed".equals(newState)) since = 0;
-        DetentVpnService s = instance;
+        DizoVpnService s = instance;
         if (s != null) {
             s.refreshNotification();
-            DetentTileService.requestUpdate(s);
+            DizoTileService.requestUpdate(s);
         }
         Events.emit("vpn", statusJson());
     }
@@ -103,7 +103,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
     /** Start (or wake) the idle foreground notification without touching an active tunnel. */
     static void startIdle(Context ctx) {
         try {
-            Intent i = new Intent(ctx, DetentVpnService.class);
+            Intent i = new Intent(ctx, DizoVpnService.class);
             i.setAction(ACTION_IDLE);
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
             else ctx.startService(i);
@@ -116,16 +116,16 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
     static void updateServerName(String name) {
         String clean = name == null ? "" : name.trim();
         idleServerName = clean;
-        DetentVpnService s = instance;
+        DizoVpnService s = instance;
         if (s != null) {
             s.serverName = clean;
             s.refreshNotification();
-            DetentTileService.requestUpdate(s);
+            DizoTileService.requestUpdate(s);
         }
     }
 
     static void refreshNotificationStatic() {
-        DetentVpnService s = instance;
+        DizoVpnService s = instance;
         if (s != null) s.refreshNotification();
     }
 
@@ -136,7 +136,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
 
     /** Protect a socket fd from being routed into our own tun (used by the probe runner too). */
     static boolean protectFd(int fd) {
-        DetentVpnService s = instance;
+        DizoVpnService s = instance;
         if (s == null) return false;
         try {
             return s.protect(fd);
@@ -147,7 +147,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
 
     /** Protect a Java socket (used by the native TCP ping so it measures the direct path). */
     static boolean protectSocket(java.net.Socket socket) {
-        DetentVpnService s = instance;
+        DizoVpnService s = instance;
         if (s == null || socket == null) return false;
         try {
             return s.protect(socket);
@@ -207,7 +207,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
             since = 0;
             ensureForeground();
             Events.emit("vpn", statusJson());
-            Thread t = new Thread(() -> runStart(config), "detent-vpn-start");
+            Thread t = new Thread(() -> runStart(config), "dizo-vpn-start");
             t.start();
             return START_NOT_STICKY;
         }
@@ -215,7 +215,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
             stopping = true;
             if (server != null) state = "disconnecting";
             ensureForeground();
-            Thread t = new Thread(this::runStop, "detent-vpn-stop");
+            Thread t = new Thread(this::runStop, "dizo-vpn-stop");
             t.start();
             return START_NOT_STICKY;
         }
@@ -229,7 +229,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
             if (!foreground) {
                 startForegroundCompat(buildNotification());
                 foreground = true;
-                DetentTileService.requestUpdate(this);
+                DizoTileService.requestUpdate(this);
             } else {
                 refreshNotification();
             }
@@ -306,7 +306,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Detent VPN", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Dizo VPN", NotificationManager.IMPORTANCE_LOW);
             ch.setShowBadge(false);
             ch.setSound(null, null);
             ch.enableVibration(false);
@@ -334,8 +334,8 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
         android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new android.app.Notification.Builder(this, CHANNEL_ID)
                 : new android.app.Notification.Builder(this);
-        b.setSmallIcon(R.drawable.ic_stat_detent)
-                .setContentTitle(name.isEmpty() ? "Detent" : name)
+        b.setSmallIcon(R.drawable.ic_stat_dizo)
+                .setContentTitle(name.isEmpty() ? "Dizo" : name)
                 .setContentText(stateLabel())
                 .setContentIntent(pi)
                 .setOngoing(true)
@@ -344,7 +344,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
                 .setCategory(android.app.Notification.CATEGORY_SERVICE);
         if (Build.VERSION.SDK_INT >= 21) b.setVisibility(android.app.Notification.VISIBILITY_PUBLIC);
         if (tunnelActive()) {
-            Intent stop = new Intent(this, DetentVpnService.class);
+            Intent stop = new Intent(this, DizoVpnService.class);
             stop.setAction(ACTION_STOP);
             PendingIntent stopPi = PendingIntent.getService(this, 3, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification.Action stopAction = new Notification.Action.Builder(
@@ -389,7 +389,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
     @Override
     public int openTun(TunOptions options) throws Exception {
         if (prepare(this) != null) throw new IllegalStateException("android: missing vpn permission");
-        Builder b = new Builder().setSession("Detent").setMtu(options.getMTU());
+        Builder b = new Builder().setSession("Dizo").setMtu(options.getMTU());
         if (Build.VERSION.SDK_INT >= 29) b.setMetered(false);
         // Kill switch: block connections that try to bypass the VPN while the tunnel is running.
         if (killSwitch) b.setBlocking(true);
@@ -540,7 +540,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
     @Override
     public void serviceStop() throws Exception {
         stopping = true;
-        new Thread(this::runStop, "detent-vpn-stop2").start();
+        new Thread(this::runStop, "dizo-vpn-stop2").start();
     }
 
     @Override

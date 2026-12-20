@@ -46,8 +46,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Detent-macos-${{ matrix.arch }}
-          path: release/Detent-*-${{ matrix.arch }}.dmg
+          name: Dizo-macos-${{ matrix.arch }}
+          path: release/Dizo-*-${{ matrix.arch }}.dmg
           if-no-files-found: error
 
       - name: Attach DMG to GitHub Release
@@ -55,4 +55,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: gh release upload "$RELEASE_TAG" release/Detent-*-${{ matrix.arch }}.dmg --clobber
+        run: gh release upload "$RELEASE_TAG" release/Dizo-*-${{ matrix.arch }}.dmg --clobber

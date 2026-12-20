@@ -46,7 +46,7 @@ describe('fetchSubscription redirects & header hygiene', () => {
     expect(seen['x-device-id']).toBeUndefined();
     expect(seen['x-device-os']).toBeUndefined();
     expect(seen['x-ver-os']).toBeUndefined();
-    expect(String(seen['user-agent'])).toMatch(/^Detent\//);
+    expect(String(seen['user-agent'])).toMatch(/^Dizo\//);
     expect(String(seen['user-agent'])).not.toContain(identity.userId);
   });
 

@@ -1,4 +1,4 @@
-package com.detent.app;
+package com.dizo.app;
 
 import org.json.JSONObject;
 

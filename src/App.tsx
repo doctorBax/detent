@@ -16,7 +16,7 @@ import {
 } from './screens/SettingsSections';
 import { StatsScreen } from './screens/StatsScreen';
 import { TabBar } from './components/controls';
-import { Icon, DetentMark } from './components/Icon';
+import { Icon, DizoMark } from './components/Icon';
 import { ConfirmHost, ToastHost } from './components/overlays';
 import { I18nProvider, resolveLang, useI18n } from './i18n';
 import { store, useStore } from './state/store';
@@ -42,7 +42,7 @@ function TitleBar() {
   return (
     <div className="titlebar">
       <div className="titlebar__brand">
-        <span>detent</span>
+        <span>dizo</span>
       </div>
       <div className="titlebar__center">
         {!pushed && (
@@ -100,8 +100,8 @@ function Shell() {
   if (!ready) {
     return (
       <div className="splash">
-        <DetentMark size={40} className="splash__mark" />
-        <div className="splash__name">detent</div>
+        <DizoMark size={40} className="splash__mark" />
+        <div className="splash__name">dizo</div>
       </div>
     );
   }

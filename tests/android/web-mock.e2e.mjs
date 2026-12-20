@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Exercises the Android WebView bundle in desktop Chrome with a mocked DetentNative bridge.
-// The Android UI is the desktop React app (src/App.tsx) wired to the Android DetentBridge
+// Exercises the Android WebView bundle in desktop Chrome with a mocked DizoNative bridge.
+// The Android UI is the desktop React app (src/App.tsx) wired to the Android DizoBridge
 // adapter (android/web/src/bridge.ts): this suite drives that exact UI and checks everything the
 // bridge hands to libbox (configs, probes) as well as settings, stats, failover, backup and menus.
 import { chromium } from 'playwright-core';
@@ -87,13 +87,13 @@ const MOCK_INIT = `
     httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false, serverNames: [],
     connections: ${JSON.stringify(INIT_CONNS)}, downloadTotal: 1073741824, uploadTotal: 52428800,
     themes: [], openUrls: [], exited: false,
-    info: { version: '0.1.6', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
+    info: { version: '0.1.6', coreVersion: '1.14.9', filesDir: '/data/user/0/com.dizo.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
   };
   window.__test = test;
-  window.__detentTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120, networkCooldownMs: 700, waitingRetryMs: 600 };
-  const emit = (type, obj) => setTimeout(() => window.__detentFromNative && window.__detentFromNative(type, JSON.stringify(obj)), 15);
+  window.__dizoTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120, networkCooldownMs: 700, waitingRetryMs: 600 };
+  const emit = (type, obj) => setTimeout(() => window.__dizoFromNative && window.__dizoFromNative(type, JSON.stringify(obj)), 15);
   window.__mockEmit = emit;
-  window.DetentNative = {
+  window.DizoNative = {
     getInfo() { return JSON.stringify(test.info); },
     httpFetch(id, url, headersJson, timeoutMs) {
       const headers = JSON.parse(headersJson);
@@ -187,16 +187,16 @@ try {
     assert((await txt('.empty__title')) === 'Нет серверов', 'empty title');
     const tabs = await page.locator('.tabbar__item').allInnerTexts();
     assert(tabs.map((s) => s.trim()).join('|') === 'Главная|Статистика|Настройки', `tabs: ${tabs.join('|')}`);
-    assert((await page.locator('.titlebar__brand').innerText()).trim() === 'detent', 'titlebar brand');
+    assert((await page.locator('.titlebar__brand').innerText()).trim() === 'dizo', 'titlebar brand');
     assert((await page.locator('.titlebar__brand svg').count()) === 0 && (await page.locator('.titlebar__mark').count()) === 0, 'titlebar is dry text without the micro orb icon');
     assert((await page.locator('.titlebar__brand').evaluate((el) => getComputedStyle(el).color)) === 'rgba(235, 235, 245, 0.62)', 'titlebar brand text colour');
-    assert((await page.evaluate(() => window.__detentPlatform)) === 'android', 'platform marker set');
+    assert((await page.evaluate(() => window.__dizoPlatform)) === 'android', 'platform marker set');
     assert((await page.locator('.titlebar__auto').count()) === 1, 'failover auto chip on titlebar');
     assert(await page.evaluate(() => document.documentElement.classList.contains('vt-supported')), 'View Transitions navigation active');
     assert((await page.locator('.tabbar__pill').count()) === 1, 'single sliding tab indicator');
   });
 
-  await step('2. add subscription through the desktop sheet: HTTP refused, advanced switches, Detent headers + HWID', async () => {
+  await step('2. add subscription through the desktop sheet: HTTP refused, advanced switches, Dizo headers + HWID', async () => {
     await click('.home__inner--empty .btn');
     await page.waitForSelector('#sub-url');
     // Same sheet as desktop minus the desktop-only "File" tab.
@@ -225,14 +225,14 @@ try {
   await step('3. subscription headers/HWID, rows, quota, probe keep-alive config/targets', async () => {
     const call = await page.evaluate(() => window.__test.httpCalls.find((c) => c.kind === 'sub'));
     assert(call.url === 'https://sub.example/sub', `normalized url: ${call.url}`);
-    assert(/^Detent\/0\.1\.6/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
+    assert(/^Dizo\/0\.1\.6/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
     assert(typeof call.headers['x-hwid'] === 'string' && call.headers['x-hwid'].length === 16, 'hwid header sent');
     assert((await txt('.sub-head__name')) === 'Моя подписка', 'title from profile-title base64');
     const meta = await txt('.sub-head__usage-text');
     assert(meta.includes('1,00 ГБ') && meta.includes('10,0 ГБ'), `quota line: ${meta}`);
     const names = (await page.locator('.srv-row__name').allInnerTexts()).map((s) => s.trim());
     assert(names.join('|') === 'Тест-Один|Берлин', `row titles: ${names.join('|')}`);
-    const storedSub = await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).subscriptions[0]);
+    const storedSub = await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).subscriptions[0]);
     assert(storedSub.autoUpdate === true && storedSub.updateIntervalMin === 720, `subscription autoUpdate/interval: ${JSON.stringify({ a: storedSub.autoUpdate, i: storedSub.updateIntervalMin })}`);
     await waitFor(async () => (await page.evaluate(() => window.__test.probes.length)) === 1, 'probe started on add');
     const probe = await page.evaluate(() => window.__test.probes[0]);
@@ -404,18 +404,18 @@ try {
     assert((await page.locator('.settings .row-tap').count()) === 5, 'five settings sections on Android (no Application)');
     assert((await page.locator('.settings .row-tap .switch').count()) === 0, 'root settings has no switches');
     const foot = (await page.locator('.settings__footer span').allInnerTexts()).map((s) => s.trim());
-    assert(foot.join('|') === 'Detent|sing-box|MIT' && !(await txt('.settings__footer')).includes('·'), 'footer is plain text without middots');
+    assert(foot.join('|') === 'Dizo|sing-box|MIT' && !(await txt('.settings__footer')).includes('·'), 'footer is plain text without middots');
     // Connection section: kill switch, auto-reconnect, failover, inspector
     await openSection('Подключение');
     assert((await txt('.push__title')) === 'Подключение', 'connection section open');
     assert((await page.locator('.row-tap .switch').count()) === 4, 'four connection switches (kill switch, auto-reconnect, failover, inspector)');
     assert((await page.locator('.settings-push .segmented').count()) === 0, 'no proxy/TUN mode segment on Android');
     await page.locator('.switch[aria-label="Kill switch"]').click();
-    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.killSwitch)) === true, 'killSwitch persisted true');
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.killSwitch)) === true, 'killSwitch persisted true');
     await page.locator('.switch[aria-label="Авто-переподключение"]').click();
-    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.autoReconnect)) === false, 'autoReconnect persisted false');
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.autoReconnect)) === false, 'autoReconnect persisted false');
     await page.locator('.switch[aria-label="Авто-переподключение"]').click();
-    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.autoReconnect)) === true, 'autoReconnect restored true');
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.autoReconnect)) === true, 'autoReconnect restored true');
     await back();
     await page.waitForSelector('.settings__title');
     // Routing section: four mode rows, active check, no Applications row on Android
@@ -443,7 +443,7 @@ try {
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'blue', 'accent blue applied');
     assert((await invBg()) === '#3f9eff', `invert-bg blue: ${await invBg()}`);
     assert((await page.locator('.titlebar__mark').count()) === 0, 'titlebar stays dry text when accent changes');
-    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.accentColor)) === 'blue', 'accentColor blue persisted');
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.accentColor)) === 'blue', 'accentColor blue persisted');
     await page.locator('.accent-swatch[data-swatch="mono"]').click();
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.accent)) === 'mono', 'accent mono applied');
     assert((await invBg()) === '#f5f5f7', `invert-bg mono: ${await invBg()}`);
@@ -545,7 +545,7 @@ try {
     const finalDetail = (await page.locator('.rule-row:not(.rule-row--plain)').last().locator('.rule-row__detail').innerText()).trim();
     assert(finalDetail === 'весь трафик через туннель', 'final rule detail in all mode: ' + finalDetail);
     assert(!(await page.locator('.rules-wrap').innerText()).includes('Наборы правил'), 'no rule sets in all-traffic mode');
-    assert((await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.routingMode)) === 'all', 'routingMode=all persisted');
+    assert((await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.routingMode)) === 'all', 'routingMode=all persisted');
     await click('.push__back');
     await waitTitle('Маршрутизация');
     assert((await txt('.push__title')) === 'Маршрутизация', 'back from rules → routing section');
@@ -553,7 +553,7 @@ try {
     assert((await routingOption(1).locator('.row-tap__check').count()) === 1, 'check mark on active mode');
     await routingOption(0).click();
     await waitFor(async () => (await routingOption(0).getAttribute('aria-checked')) === 'true', 'routing section back to Умный');
-    assert((await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.routingMode)) === 'smart', 'routingMode=smart restored');
+    assert((await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.routingMode)) === 'smart', 'routingMode=smart restored');
     // rules mode exposes per-rule switches
     await page.locator('.row-tap').filter({ hasText: 'Активные правила' }).click();
     await page.waitForSelector('.push__title');
@@ -566,13 +566,13 @@ try {
     assert((await page.locator('.rules-hint').count()) === 1, 'rules toggle hint shown');
     assert((await page.locator('.rule-row .switch[aria-checked="true"]').count()) === 3, 'all rule switches on by default');
     await page.locator('.rule-row').filter({ hasText: 'Реклама и трекеры' }).locator('.switch').click();
-    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.rulesConfig))?.ads === false, 'rulesConfig.ads persisted false');
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.rulesConfig))?.ads === false, 'rulesConfig.ads persisted false');
     await waitFor(async () => (await page.locator('.rule-row--off').count()) === 1, 'disabled rule row dimmed');
     const activeRuleSets = (await page.locator('.rule-row--plain .rule-row__title').allInnerTexts()).map((s) => s.trim());
     assert(activeRuleSets.includes('geosite-ru') && activeRuleSets.includes('geoip-ru') && !activeRuleSets.includes('geosite-ads'), 'active rule sets exclude disabled ads: ' + activeRuleSets.join('|'));
     assert((await page.locator('.rule-row .switch[aria-checked="true"]').count()) === 2, 'two rule switches remain on');
     await page.locator('.rule-row').filter({ hasText: 'Реклама и трекеры' }).locator('.switch').click();
-    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.rulesConfig))?.ads === true, 'rulesConfig.ads restored true');
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.rulesConfig))?.ads === true, 'rulesConfig.ads restored true');
     await waitFor(async () => (await page.locator('.rule-row--off').count()) === 0, 'no dimmed rows');
     await click('.rules-mode');
     await page.waitForSelector('.menu');
@@ -588,7 +588,7 @@ try {
     // logs screen via Data & diagnostics
     await openSection('Данные и диагностика');
     assert((await txt('.push__title')) === 'Данные и диагностика', 'data section open');
-    assert((await txt('.settings-push')).includes('data/user/0/com.detent.app/files'), 'data dir shown');
+    assert((await txt('.settings-push')).includes('data/user/0/com.dizo.app/files'), 'data dir shown');
     await page.locator('.row-tap').filter({ hasText: 'Журнал ядра' }).click();
     await page.waitForSelector('.push__title');
     await waitFor(async () => (await page.locator('.log-line').count()) >= 2, 'log lines from bridge');
@@ -713,7 +713,7 @@ try {
     const cfgNoAds = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
     assert(!cfgNoAds.route.rules.some((x) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads')), 'ads rule removed after toggle off');
     assert(cfgNoAds.route.rule_set.length === 2, 'rule sets shrink when ads is off');
-    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.rulesConfig))?.ads === false, 'rulesConfig.ads persisted false');
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.rulesConfig))?.ads === false, 'rulesConfig.ads persisted false');
     await page.locator('.rule-row').filter({ hasText: 'Реклама и трекеры' }).locator('.switch').click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 5, 'vpnStart on rule toggle back');
     await click('.push__back');
@@ -729,26 +729,26 @@ try {
     // auto-reconnect after a real network switch while connected (only once the tunnel settled)
     const startsNet = await page.evaluate(() => window.__test.vpnStarts.length);
     await sleep(800); // > networkCooldownMs
-    await page.evaluate(() => window.__detentFromNative('network', JSON.stringify({ online: true, changed: true })));
+    await page.evaluate(() => window.__dizoFromNative('network', JSON.stringify({ online: true, changed: true })));
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsNet + 1, 'vpnStart on network change');
     // Regression: Android reports network changes when our own tun becomes the default network.
     // Those events during a reconnect and right after connect must NOT restart the VPN again.
     await page.evaluate(() => {
-      for (let i = 0; i < 4; i++) window.__detentFromNative('network', JSON.stringify({ online: true, changed: true }));
+      for (let i = 0; i < 4; i++) window.__dizoFromNative('network', JSON.stringify({ online: true, changed: true }));
     });
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'reconnected after network change');
     await page.evaluate(() => {
-      window.__detentFromNative('network', JSON.stringify({ online: true, changed: true }));
-      window.__detentFromNative('network', JSON.stringify({ online: false, changed: true }));
-      window.__detentFromNative('network', JSON.stringify({ online: true, changed: true }));
+      window.__dizoFromNative('network', JSON.stringify({ online: true, changed: true }));
+      window.__dizoFromNative('network', JSON.stringify({ online: false, changed: true }));
+      window.__dizoFromNative('network', JSON.stringify({ online: true, changed: true }));
     });
     await sleep(250);
     assert((await page.evaluate(() => window.__test.vpnStarts.length)) === startsNet + 1, 'no reconnect loop from tun network events');
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'still connected after ignored network events');
     // Quick Settings tile path toggles the tunnel too
-    await page.evaluate(() => window.__detentTileToggle());
+    await page.evaluate(() => window.__dizoTileToggle());
     await waitFor(async () => (await txt('.home__state-text')) === 'Отключено', 'tile toggle disconnects');
-    await page.evaluate(() => window.__detentTileToggle());
+    await page.evaluate(() => window.__dizoTileToggle());
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'tile toggle reconnects');
     await page.waitForSelector('.round-ctl');
     await click('.round-ctl');
@@ -780,14 +780,14 @@ try {
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'connected before offline test');
     const starts = await page.evaluate(() => window.__test.vpnStarts.length);
     // Only the offline event arrives (the online notification is "lost" while WebView was frozen).
-    await page.evaluate(() => window.__detentFromNative('network', JSON.stringify({ online: false, changed: true })));
+    await page.evaluate(() => window.__dizoFromNative('network', JSON.stringify({ online: false, changed: true })));
     await waitFor(async () => (await txt('.home__state-text')).includes('Нет сети'), 'waiting-network state shown');
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'probe recovered the connected state', 4000);
     assert((await page.evaluate(() => window.__test.vpnStarts.length)) === starts, 'probe recovery did not restart the VPN');
     // Returning to the app (onResume hook) recovers immediately even before the retry timer fires.
     await page.evaluate(() => {
-      window.__detentFromNative('network', JSON.stringify({ online: false, changed: true }));
-      window.__detentResume && window.__detentResume();
+      window.__dizoFromNative('network', JSON.stringify({ online: false, changed: true }));
+      window.__dizoResume && window.__dizoResume();
     });
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'resume hook recovered the connected state', 3000);
     assert((await page.evaluate(() => window.__test.vpnStarts.length)) === starts, 'resume recovery did not restart the VPN');
@@ -827,7 +827,7 @@ try {
     assert((await txt('.dialog__msg')) === 'Удалить сервер «Германия»?', 'delete confirm text');
     await page.locator('.dialog .btn--danger').click();
     await waitFor(async () => (await page.locator('.srv-row').count()) === 3, 'manual server removed');
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).servers.length);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).servers.length);
     assert(stored === 3, `stored servers after delete: ${stored}`);
   });
 
@@ -841,7 +841,7 @@ try {
     await waitFor(async () => (await page.locator('.toast').filter({ hasText: 'Резервная копия сохранена' }).count()) === 1, 'export toast');
     const exportedRaw = await page.evaluate(() => window.__test.clipboard);
     const exported = JSON.parse(exportedRaw);
-    assert(exported.app === 'detent' && exported.servers.length === 3 && exported.subscriptions.length === 1, 'exported backup shape');
+    assert(exported.app === 'dizo' && exported.servers.length === 3 && exported.subscriptions.length === 1, 'exported backup shape');
     assert(exported.settings.lastServerId === exported.servers[0].id, 'exported selection');
     const backup = exported;
     const keep = backup.servers.filter((s) => s.name.includes('Берлин') || s.name.includes('Нидерланды'));
@@ -860,13 +860,13 @@ try {
     await page.waitForSelector('.home--thumb .capsule-ctl');
     assert((await txt('.server-card__name')) === 'Берлин', 'imported selection');
     assert((await txt('.capsule-ctl')).includes('Подключить'), 'capsule label');
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')));
     assert(stored.servers.length === 2 && stored.subscriptions.length === 1, 'imported data persisted');
     await page.reload();
     await page.waitForSelector('.home--thumb .capsule-ctl');
     assert((await txt('.server-card__name')) === 'Берлин', 'selection persisted across reload');
     assert((await page.evaluate(() => document.documentElement.dataset.theme)) === 'light', 'theme persisted across reload');
-    const stored2 = await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')));
+    const stored2 = await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')));
     assert(stored2.servers.length === 2 && stored2.settings.buttonPlacement === 'thumb', 'data persisted across reload');
   });
 
@@ -875,17 +875,17 @@ try {
     await page.waitForSelector('.push__title');
     await click('.push__actions .icon-btn');
     await page.waitForSelector('.sheet');
-    await page.evaluate(() => window.__detentBack());
+    await page.evaluate(() => window.__dizoBack());
     await waitFor(async () => (await page.locator('.sheet').count()) === 0, 'sheet closed by back');
     assert((await txt('.push__title')) === 'Серверы', 'still on Servers');
-    await page.evaluate(() => window.__detentBack());
+    await page.evaluate(() => window.__dizoBack());
     await waitFor(async () => (await page.locator('.home--thumb').count()) === 1, 'back pops to Home');
     await tab(2).click();
     await page.waitForSelector('.settings__title');
-    await page.evaluate(() => window.__detentBack());
+    await page.evaluate(() => window.__dizoBack());
     await waitFor(async () => (await page.locator('.home').count()) === 1, 'back from settings → home');
     assert((await page.evaluate(() => !!window.__test.exited)) === false, 'not exited yet');
-    await page.evaluate(() => window.__detentBack());
+    await page.evaluate(() => window.__dizoBack());
     await waitFor(async () => (await page.evaluate(() => !!window.__test.exited)) === true, 'exitApp called');
   });
 
@@ -901,7 +901,7 @@ try {
     await okBtn.click();
     await waitFor(async () => (await page.locator('.toast').filter({ hasText: 'Настройки сброшены' }).count()) === 1, 'reset toast');
     await waitFor(async () => (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'theme reset to dark');
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')));
     const s = stored.settings;
     assert(s.theme === 'dark' && s.buttonPlacement === 'top' && s.language === 'system', `look settings reset: ${JSON.stringify(s)}`);
     assert(s.failover === true && s.showInspector === true && s.greenAccent === true && s.accentColor === 'green', 'switches and accent reset');
@@ -937,7 +937,7 @@ try {
     await page.locator('.dialog .btn--danger').click();
     await waitFor(async () => (await page.locator('.push .empty__title').count()) === 1, 'empty servers screen');
     assert((await txt('.push .empty__title')) === 'Пока нет серверов', 'servers empty title');
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')));
     assert(stored.servers.length === 0 && stored.subscriptions.length === 0, 'all data cleared');
     await click('.push__back');
     await page.waitForSelector('.home__inner--empty');

@@ -1,10 +1,10 @@
-# Detent для Android
+# Dizo для Android
 
-APK-клиент Detent: **тот же интерфейс, что и в Windows-версии** (один и тот же React-код
+APK-клиент Dizo: **тот же интерфейс, что и в Windows-версии** (один и тот же React-код
 `src/App.tsx` + те же стили и словари, 1:1), те же парсеры ссылок и генератор конфига sing-box и
 настоящий **sing-box v1.14.9** внутри процесса — библиотека `libbox`, запущенная в `VpnService`.
 
-Готовый файл: `release/Detent-android-<версия>.apk` (`arm64-v8a` + `armeabi-v7a`, ~40 МБ).
+Готовый файл: `release/Dizo-android-<версия>.apk` (`arm64-v8a` + `armeabi-v7a`, ~40 МБ).
 
 ## Как устроено
 
@@ -12,8 +12,8 @@ APK-клиент Detent: **тот же интерфейс, что и в Windows-
 WebView (assets/web: index.html, app.js, app.css, assets/*.ttf, flags/*.svg)
   │  app.js = esbuild(android/web/src/main.tsx)
   │    ├─ тот же UI, что на ПК: src/App.tsx, src/screens/*, src/components/*, src/styles/*
-  │    └─ android/web/src/bridge.ts — реализация window.detent (DetentBridge) для Android
-  │  window.DetentNative  ← @JavascriptInterface
+  │    └─ android/web/src/bridge.ts — реализация window.dizo (DizoBridge) для Android
+  │  window.DizoNative  ← @JavascriptInterface
   ▼
 MainActivity (Java)
   ├─ httpFetch(id,url,headers,timeoutMs) / httpDelete(...) → HttpURLConnection
@@ -21,13 +21,13 @@ MainActivity (Java)
   │               к Clash API 127.0.0.1 и gstatic)
   ├─ copyToClipboard / readClipboard → ClipboardManager (экспорт и импорт резервной копии)
   ├─ openUrl(url) → системный браузер; setTheme(dark) → цвет статус-/навбара и иконок
-  ├─ vpnStart   → VpnService.prepare() → consent → DetentVpnService (foreground service)
+  ├─ vpnStart   → VpnService.prepare() → consent → DizoVpnService (foreground service)
   ├─ vpnStop / vpnStatus
   └─ probeStart → ProbeRunner: probe-ядро (CommandServer без tun) + по одному mixed-inbound
                   (127.0.0.1:41000+i) на сервер; каждый inbound правилом route.inbound → outbound
                   своего сервера; нативный SOCKS5+TLS клиент держит одно keep-alive соединение
                   до gstatic /generate_204 и меряет 3 запроса (лучший ≈1 RTT через прокси, как Happ)
-DetentVpnService (VpnService + libbox CommandServerHandler + PlatformInterface)
+DizoVpnService (VpnService + libbox CommandServerHandler + PlatformInterface)
   ├─ Libbox.setup() → CommandServer.start() → startOrReloadService(configJson)
   ├─ openTun(options) → VpnService.Builder.establish()  (tun 172.19.0.1/30, DNS 172.19.0.2/::2)
   ├─ autoDetectInterfaceControl(fd) → protect(fd)        (свои сокеты мимо туннеля)
@@ -44,7 +44,7 @@ DetentVpnService (VpnService + libbox CommandServerHandler + PlatformInterface)
 - **Один UI на две платформы.** WebView монтирует тот же `src/App.tsx` (вкладки Главная /
   Статистика / Настройки, экран Серверов, шит добавления, меню, диалоги, правила, журнал, графики).
   Вся логика ядра, которая на ПК живёт в `electron/controller.ts` + `engine.ts`, на Android
-  реализована в `android/web/src/bridge.ts` за тем же контрактом `DetentBridge` (bootstrap,
+  реализована в `android/web/src/bridge.ts` за тем же контрактом `DizoBridge` (bootstrap,
   command, onSnapshot / onPing / onTraffic / onData / onConnections / onPingProgress / onLogs).
   Из desktop-only элементов в UI скрыты только неприменимые на Android строки и разделы: режим
   «Системный прокси/TUN» (всегда TUN), раздел «Приложение» (автозапуск, сворачивать в трей), строка
@@ -54,7 +54,7 @@ DetentVpnService (VpnService + libbox CommandServerHandler + PlatformInterface)
   «О программе».
   Меню строки и подписки на телефоне открываются кнопкой ⋮ (на ПК — правой кнопкой/по наведению).
 - **Состояние** (серверы, подписки, настройки, identity, дневная статистика, порт/секрет Clash API)
-  хранится в `localStorage` WebView под тем же ключом `detent.android.v1`; данные прошлой
+  хранится в `localStorage` WebView под тем же ключом `dizo.android.v1`; данные прошлой
   Android-версии мигрируют автоматически (`selectedId` → `lastServerId`).
 - **Конфиг туннеля** собирает тот же `buildConfig()`: `tun` inbound (`auto_route`, `dns_mode: hijack`,
   `stack: mixed`, MTU 9000, исключены приватные подсети), selector `proxy`, `experimental.clash_api`
@@ -76,14 +76,14 @@ DetentVpnService (VpnService + libbox CommandServerHandler + PlatformInterface)
   RU-доменов, RU-IP и рекламы; выключенное правило не попадает в конфиг, а при активном
   туннеле его смена перезапускает VPN) и «Из подписки». DNS: локальные имена — системный резолвер,
   остальное — DoH через туннель.
-- **Подписки**: URL, название, пресет UA Detent/Happ/INCY/v2rayN/Clash/свой, HWID, разрешить HTTP,
+- **Подписки**: URL, название, пресет UA Dizo/Happ/INCY/v2rayN/Clash/свой, HWID, разрешить HTTP,
   автообновление и интервал (часы; `profile-title`, `subscription-userinfo`,
   `profile-update-interval`); обновление по кнопке и автоматически при запуске/раз в 30 минут.
   Ссылки (`vless://`, `vmess://`, `trojan://`, `ss://`, `hysteria2://`, `tuic://`, `wireguard://`, …)
   и ручное добавление — как на ПК.
 - **Авто-переподключение** — `ConnectivityManager` следит за сетью: при смене сети или неожиданном обрыве
   VPN (тумблер «Авто-переподключение») приложение перезапускает VPN (до 3 попыток). **Kill switch** —
-  `VpnService.Builder.setBlocking(true)`. **Плитка Quick Settings** (`DetentTileService`) показывает статус
+  `VpnService.Builder.setBlocking(true)`. **Плитка Quick Settings** (`DizoTileService`) показывает статус
   и переключает VPN (через MainActivity/WebView). **Обновления** — проверка GitHub Releases и открытие APK.
 - **Авто-переключение** — health-check через туннель (`gstatic.com/generate_204`, 5 с): 2 неудачи
   подряд при включённом тумблере → переключение на лучший по последнему пингу сервер (до 3 попыток,
@@ -102,10 +102,10 @@ DetentVpnService (VpnService + libbox CommandServerHandler + PlatformInterface)
 ## Сборка
 
 ```powershell
-cd C:\PROJECTS\detent
+cd C:\PROJECTS\dizo
 $env:JAVA_HOME = 'C:\PROJECTS\_tc\jdk\jdk-17.0.21.1+2'      # JDK 17
 $env:ANDROID_HOME = 'C:\PROJECTS\_tc\android-sdk'           # SDK с build-tools;36.0.0 и platforms;android-36
-npm run dist:android                                        # → release/Detent-android-0.1.5.apk
+npm run dist:android                                        # → release/Dizo-android-0.1.6.apk
 npm run test:android                                        # UI + bridge в Chrome с mock-мостом
 ```
 
@@ -114,7 +114,7 @@ npm run test:android                                        # UI + bridge в Chr
 `lib/*/libbox.so`, `assets/web/*` (с нормализованными `/` в путях — `aapt2 -A` на Windows пишет
 обратные слэши) → `zipalign` → `apksigner` (v2+v3).
 
-Подпись — собственный ключ `android/keystore/detent.jks` (alias `detent`, пароль `detent123`;
+Подпись — собственный ключ `android/keystore/dizo.jks` (alias `dizo`, пароль `dizo123`;
 создаётся автоматически при первой сборке). Это не ключ для Google Play: для обновления APK
 поверх старой версии нужен тот же keystore.
 
@@ -137,7 +137,7 @@ gomobile bind -v -o libbox.aar -target android/arm64,android/arm -androidapi 24 
 
 ## Установка
 
-- `adb install -r release/Detent-android-0.1.5.apk` или скопировать APK на телефон и открыть
+- `adb install -r release/Dizo-android-0.1.6.apk` или скопировать APK на телефон и открыть
   (разрешить установку из неизвестных источников).
 - При первом подключении Android спросит разрешение на VPN — без него туннель не поднять.
 - Минимальная версия — Android 7.0 (API 24); целевая — 34.

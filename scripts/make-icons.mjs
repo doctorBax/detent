@@ -4,7 +4,7 @@
 //         public/favicon.png
 //         android/app/res/mipmap-*/ic_launcher[_round].png, drawable-xxxhdpi/ic_launcher_foreground.png
 //
-// Design — the Detent orb: a glossy green glass sphere on a pure black field with a flat white
+// Design — the Dizo orb: a glossy green glass sphere on a pure black field with a flat white
 // «:D» wrapped over the sphere (center undistorted, edges compressed & bending).
 // Desktop icons use a black rounded tile (transparent corners); Android's adaptive foreground
 // carries the orb alone (black background colour), slightly larger than the desktop proportion.

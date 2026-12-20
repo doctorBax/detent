@@ -7,7 +7,7 @@ import net from 'node:net';
 import dns from 'node:dns/promises';
 import type { NetworkPort } from '../core/ports';
 
-const TUN_RE = /^(sing-box|wintun|tun\d*|utun|tap|wg|wireguard|tailscale|zerotier|vpn)|^detent-tun/i;
+const TUN_RE = /^(sing-box|wintun|tun\d*|utun|tap|wg|wireguard|tailscale|zerotier|vpn)|^dizo-tun/i;
 // Host-only / virtual adapters (Hyper-V, WSL, VirtualBox, VMware…) usually have no internet path.
 // Binding a probe to them would report "offline" on a perfectly connected machine.
 const VIRTUAL_RE = /(vethernet|hyper-v|wsl|docker|virtualbox|vmware|vmnet|vboxnet|loopback|bluetooth|npcap|tailscale|zerotier|radmin|hamachi|wireguard|openvpn|tap|tun|pseudo)/i;

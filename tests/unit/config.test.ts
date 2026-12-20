@@ -106,7 +106,7 @@ function makeServers(): ServerProfile[] {
 }
 
 function check(config: Record<string, unknown>): { ok: boolean; out: string } {
-  const file = path.join(os.tmpdir(), `detent-check-${process.pid}-${Math.random().toString(36).slice(2)}.json`);
+  const file = path.join(os.tmpdir(), `dizo-check-${process.pid}-${Math.random().toString(36).slice(2)}.json`);
   fs.writeFileSync(file, JSON.stringify(config, null, 2));
   const r = spawnSync(SING_BOX, ['check', '-c', file], { encoding: 'utf8', windowsHide: true });
   try {
@@ -119,7 +119,7 @@ function check(config: Record<string, unknown>): { ok: boolean; out: string } {
 
 describe('buildConfig', () => {
   const servers = makeServers();
-  const cachePath = path.join(os.tmpdir(), 'detent-check-cache.db');
+  const cachePath = path.join(os.tmpdir(), 'dizo-check-cache.db');
   const common = { clashPort: 19190, clashSecret: 'secret', cachePath, logLevel: 'warn' as const };
 
   it('system-proxy tunnel config passes sing-box check with smart routing', () => {
@@ -172,7 +172,7 @@ describe('buildConfig', () => {
     const r = check(built.config);
     expect(r.out, r.out).toBe('');
     const cfg = built.config as any;
-    expect(cfg.inbounds[0]).toMatchObject({ type: 'tun', interface_name: 'detent-tun', auto_route: true });
+    expect(cfg.inbounds[0]).toMatchObject({ type: 'tun', interface_name: 'dizo-tun', auto_route: true });
   });
 
   it('probe config has no inbounds and passes sing-box check', () => {
@@ -369,7 +369,7 @@ describe('buildConfig', () => {
         id: 'sub1',
         name: 'Go VPN',
         url: 'https://example.com/sub',
-        userAgentPreset: 'detent' as const,
+        userAgentPreset: 'dizo' as const,
         customUserAgent: null,
         sendHwid: false,
         allowInsecureHttp: false,

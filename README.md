@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Detent — VPN-клиент для sing-box" width="100%">
+  <img src="docs/banner.png" alt="Dizo — VPN-клиент для sing-box" width="100%">
 </p>
 
-<h1 align="center">Detent</h1>
+<h1 align="center">Dizo</h1>
 <p align="center">VPN-клиент для <b>sing-box</b> для Windows, macOS и Android</p>
 
 ---
@@ -31,16 +31,16 @@
 
 ## Скачать
 
-Готовые сборки — в [GitHub Releases](https://github.com/doctorBax/detent/releases/latest):
+Готовые сборки — в [GitHub Releases](https://github.com/doctorBax/dizo/releases/latest):
 
 | Платформа | Файл |
 | --- | --- |
-| Windows (x64) | `Detent-Setup-0.1.6.exe` |
-| macOS (Apple Silicon / Intel) | `Detent-<версия>-arm64.dmg` / `Detent-<версия>-x64.dmg` — собираются workflow «Build macOS DMG» |
-| Android (arm64-v8a, armeabi-v7a) | `Detent-android-0.1.6.apk` |
+| Windows (x64) | `Dizo-Setup-0.1.6.exe` |
+| macOS (Apple Silicon / Intel) | `Dizo-<версия>-arm64.dmg` / `Dizo-<версия>-x64.dmg` — собираются workflow «Build macOS DMG» |
+| Android (arm64-v8a, armeabi-v7a) | `Dizo-android-0.1.6.apk` |
 
 - Установщик Windows не подписан сертификатом: SmartScreen может показать предупреждение — выберите «Подробнее → Выполнить в любом случае».
-- DMG для macOS подписан ad-hoc (без Apple Developer ID): при первом запуске откройте «Системные настройки → Конфиденциальность и безопасность → Всё равно открыть» (или правый клик по Detent → «Открыть»).
+- DMG для macOS подписан ad-hoc (без Apple Developer ID): при первом запуске откройте «Системные настройки → Конфиденциальность и безопасность → Всё равно открыть» (или правый клик по Dizo → «Открыть»).
 - APK подписан собственным ключом и не публикуется в Google Play. При установке разрешите установку из неизвестных источников.
 
 ## Сборка
@@ -51,11 +51,11 @@
 npm install
 npm start          # собрать и запустить Electron
 npm run build      # main + renderer
-npm run dist:win   # установщик Windows → release/Detent-Setup-<версия>.exe
-npm run dist:mac   # DMG для текущей архитектуры macOS → release/Detent-<версия>-<arch>.dmg (только на Mac; скачивает sing-box под macOS)
+npm run dist:win   # установщик Windows → release/Dizo-Setup-<версия>.exe
+npm run dist:mac   # DMG для текущей архитектуры macOS → release/Dizo-<версия>-<arch>.dmg (только на Mac; скачивает sing-box под macOS)
 npm run dist:mac:arm64  # Apple Silicon DMG
 npm run dist:mac:x64    # Intel DMG
-npm run dist:android  # APK → release/Detent-android-<версия>.apk (нужны JDK 17 и Android SDK, см. android/README.md)
+npm run dist:android  # APK → release/Dizo-android-<версия>.apk (нужны JDK 17 и Android SDK, см. android/README.md)
 npm test           # юнит-тесты
 npm run test:android  # UI и мост Android в Chrome с mock-мостом
 npm run typecheck
@@ -74,14 +74,14 @@ npm run typecheck
 ## macOS
 
 - Тот же Electron-интерфейс, анимации, трей в строке меню и все функции (подписки, Xray-балансеры, маршрутизация, статистика, обновления).
-- Подключение работает в режиме системного прокси: при включении Detent выставляет HTTP/HTTPS/SOCKS-прокси на `127.0.0.1:<порт>` через `networksetup` и восстанавливает прежние настройки при отключении/выходе. macOS может запросить пароль администратора.
+- Подключение работает в режиме системного прокси: при включении Dizo выставляет HTTP/HTTPS/SOCKS-прокси на `127.0.0.1:<порт>` через `networksetup` и восстанавливает прежние настройки при отключении/выходе. macOS может запросить пароль администратора.
 - TUN-режим на macOS пока не реализован (в настройках он скрыт, приложение всегда использует системный прокси).
-- Сборка DMG — `npm run dist:mac:arm64` / `dist:mac:x64` на Mac или через GitHub Actions workflow [`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml) (результат — артефакт `Detent-macos-<arch>`).
+- Сборка DMG — `npm run dist:mac:arm64` / `dist:mac:x64` на Mac или через GitHub Actions workflow [`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml) (результат — артефакт `Dizo-macos-<arch>`).
 - Без Apple Developer ID приложение подписано ad-hoc: первый запуск — через «Всё равно открыть» в настройках безопасности.
 
 ## Android
 
-- Интерфейс — тот же React-код, что и на Windows; нативный мост `android/web/src/bridge.ts` работает поверх `DetentNative`.
+- Интерфейс — тот же React-код, что и на Windows; нативный мост `android/web/src/bridge.ts` работает поверх `DizoNative`.
 - VPN работает через `VpnService` и `libbox` из `sing-box v1.14.9`.
 - В уведомлении отображается выбранный сервер и доступно действие «Подключить» / «Отключить».
 - На Android 13+ при первом запуске запрашивается разрешение на уведомления.

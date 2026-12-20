@@ -43,7 +43,7 @@ export interface ServerProfile {
   countryCode: string | null;
 }
 
-export type UaPreset = 'detent' | 'happ' | 'incy' | 'v2rayn' | 'clash' | 'custom';
+export type UaPreset = 'dizo' | 'happ' | 'incy' | 'v2rayn' | 'clash' | 'custom';
 
 /** Upper bound for subscription auto-update interval, in minutes (336 hours = 14 days). */
 export const MAX_UPDATE_INTERVAL_MIN = 336 * 60;
@@ -486,8 +486,8 @@ export type RendererCommand =
 
 export type CommandResult = { ok: boolean; error?: string; data?: unknown };
 
-/** API exposed on `window.detent` by the preload script. */
-export interface DetentBridge {
+/** API exposed on `window.dizo` by the preload script. */
+export interface DizoBridge {
   isElectron: true;
   bootstrap(): Promise<Bootstrap>;
   command(cmd: RendererCommand): Promise<CommandResult>;
@@ -502,6 +502,6 @@ export interface DetentBridge {
 
 declare global {
   interface Window {
-    detent?: DetentBridge;
+    dizo?: DizoBridge;
   }
 }

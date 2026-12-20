@@ -1,11 +1,11 @@
 # Installer configuration for electron-builder.
-#   npm run dist:win          ->  release/Detent-Setup-<version>.exe        (Windows NSIS)
-#   npm run dist:mac          ->  release/Detent-<version>-<arch>.dmg      (macOS, current arch)
-#   npm run dist:mac:arm64    ->  release/Detent-<version>-arm64.dmg       (Apple Silicon)
-#   npm run dist:mac:x64      ->  release/Detent-<version>-x64.dmg         (Intel Mac)
-appId: com.detent.app
-productName: Detent
-copyright: Copyright © 2026 Detent
+#   npm run dist:win          ->  release/Dizo-Setup-<version>.exe        (Windows NSIS)
+#   npm run dist:mac          ->  release/Dizo-<version>-<arch>.dmg      (macOS, current arch)
+#   npm run dist:mac:arm64    ->  release/Dizo-<version>-arm64.dmg       (Apple Silicon)
+#   npm run dist:mac:x64      ->  release/Dizo-<version>-x64.dmg         (Intel Mac)
+appId: com.dizo.app
+productName: Dizo
+copyright: Copyright © 2026 Dizo
 directories:
   output: release
   buildResources: build
@@ -28,7 +28,7 @@ win:
       arch:
         - x64
   icon: resources/icons/icon.ico
-  artifactName: Detent-Setup-${version}.${ext}
+  artifactName: Dizo-Setup-${version}.${ext}
   extraResources:
     - from: resources/bin
       to: bin
@@ -41,8 +41,8 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Detent
-  uninstallDisplayName: Detent
+  shortcutName: Dizo
+  uninstallDisplayName: Dizo
   installerIcon: resources/icons/icon.ico
   uninstallerIcon: resources/icons/icon.ico
   installerHeaderIcon: resources/icons/icon.ico
@@ -53,7 +53,7 @@ mac:
     - dmg
   category: public.app-category.utilities
   icon: resources/icons/icon.png
-  artifactName: Detent-${version}-${arch}.${ext}
+  artifactName: Dizo-${version}-${arch}.${ext}
   # No Developer ID in the public build: scripts/after-pack-mac.cjs ad-hoc signs the .app so it
   # launches on Apple Silicon; users approve the first launch via Open Anyway.
   identity: null
@@ -65,8 +65,8 @@ mac:
       filter:
         - "**/*"
 dmg:
-  title: Detent ${version}
-  artifactName: Detent-${version}-${arch}.${ext}
+  title: Dizo ${version}
+  artifactName: Dizo-${version}-${arch}.${ext}
   contents:
     - x: 130
       y: 220

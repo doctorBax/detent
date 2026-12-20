@@ -1,5 +1,5 @@
 // Android WebView entry: mounts the exact desktop React UI (src/App.tsx) and feeds it through
-// the Android DetentBridge implementation (bridge.ts). Everything looks and behaves 1:1 with the
+// the Android DizoBridge implementation (bridge.ts). Everything looks and behaves 1:1 with the
 // Windows app; only the Electron IPC layer is replaced.
 import './buffer-shim';
 import { createRoot } from 'react-dom/client';
@@ -12,7 +12,7 @@ import '../../../src/styles/components.css';
 import '../../../src/styles/screens.css';
 import './android.css';
 
-window.__detentPlatform = 'android';
+window.__dizoPlatform = 'android';
 
 // Same-document View Transitions drive push/pop; opt out of DOM entrance keyframes when available.
 if (typeof document !== 'undefined' && typeof (document as Document & { startViewTransition?: unknown }).startViewTransition === 'function') {
@@ -21,7 +21,7 @@ if (typeof document !== 'undefined' && typeof (document as Document & { startVie
 
 // navigator.clipboard is unavailable on file:// in WebView: route clipboard calls to the native bridge.
 try {
-  const native = window.DetentNative;
+  const native = window.DizoNative;
   if (native && typeof native.copyToClipboard === 'function') {
     const clip = {
       writeText: async (text: string) => {
@@ -39,10 +39,10 @@ try {
   /* ignore */
 }
 
-window.detent = createAndroidBridge();
+window.dizo = createAndroidBridge();
 
 // Hardware Back: close sheet/dialog/menu → pop pushed screen → Home tab → leave the app.
-window.__detentBack = () => {
+window.__dizoBack = () => {
   try {
     const st = store.getState();
     if (st.addOpen) {
@@ -65,7 +65,7 @@ window.__detentBack = () => {
       store.setTab('home');
       return;
     }
-    window.DetentNative?.exitApp();
+    window.DizoNative?.exitApp();
   } catch {
     /* ignore */
   }

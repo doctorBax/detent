@@ -21,7 +21,7 @@ import {
 
 export type SortMode = 'default' | 'name' | 'ping' | 'last';
 
-const SORT_KEY = 'detent.serversSort';
+const SORT_KEY = 'dizo.serversSort';
 
 function loadSort(): SortMode {
   try {

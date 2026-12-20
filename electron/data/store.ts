@@ -100,7 +100,7 @@ function sanitizeSubs(list: unknown): Subscription[] {
       id: s.id,
       name: typeof s.name === 'string' ? s.name : 'Subscription',
       url: s.url,
-      userAgentPreset: (['detent', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(s.userAgentPreset ?? '') ? s.userAgentPreset : 'detent') as Subscription['userAgentPreset'],
+      userAgentPreset: (['dizo', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(s.userAgentPreset ?? '') ? s.userAgentPreset : 'dizo') as Subscription['userAgentPreset'],
       customUserAgent: typeof s.customUserAgent === 'string' ? s.customUserAgent : null,
       sendHwid: !!s.sendHwid,
       allowInsecureHttp: !!s.allowInsecureHttp,
@@ -134,7 +134,7 @@ export class DataStore {
   }
 
   get filePath(): string {
-    return path.join(this.dir, 'detent.json');
+    return path.join(this.dir, 'dizo.json');
   }
   get proxyMarkerPath(): string {
     return path.join(this.dir, 'win-sysproxy.json');

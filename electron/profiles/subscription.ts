@@ -2,7 +2,7 @@
 import { MAX_UPDATE_INTERVAL_MIN, type Subscription } from '../../shared/types';
 import type { Identity } from '../data/store';
 
-export const DETENT_VERSION = '0.1.6';
+export const DIZO_VERSION = '0.1.6';
 export const HAPP_VERSION = '4.11.2';
 export const INCY_VERSION = '4.0.1';
 const MAX_BODY = 8 * 1024 * 1024;
@@ -44,11 +44,11 @@ export function buildSubscriptionHeaders(sub: Pick<Subscription, 'userAgentPrese
     h['accept-encoding'] = 'gzip';
   };
   if (preset === 'happ') {
-    h['User-Agent'] = `Happ/${HAPP_VERSION}/Windows/Detent/${DETENT_VERSION}/${identity.userId}`;
+    h['User-Agent'] = `Happ/${HAPP_VERSION}/Windows/Dizo/${DIZO_VERSION}/${identity.userId}`;
     deviceHeaders();
     if (sub.sendHwid) h['x-hwid'] = identity.hwid;
   } else if (preset === 'incy') {
-    h['User-Agent'] = `INCY/${INCY_VERSION}/Windows/Detent/${DETENT_VERSION}/${identity.userId}`;
+    h['User-Agent'] = `INCY/${INCY_VERSION}/Windows/Dizo/${DIZO_VERSION}/${identity.userId}`;
     deviceHeaders();
     if (sub.sendHwid) {
       h['x-hwid'] = identity.hwid;
@@ -67,7 +67,7 @@ export function buildSubscriptionHeaders(sub: Pick<Subscription, 'userAgentPrese
     h['Accept'] = '*/*';
     if (sub.sendHwid) h['x-hwid'] = identity.hwid;
   } else {
-    h['User-Agent'] = `Detent/${DETENT_VERSION} (Windows NT 10.0; Win64; x64)`;
+    h['User-Agent'] = `Dizo/${DIZO_VERSION} (Windows NT 10.0; Win64; x64)`;
     h['Accept'] = '*/*';
     if (sub.sendHwid) h['x-hwid'] = identity.hwid;
   }
@@ -90,7 +90,7 @@ export function stripIdentityHeaders(h: Record<string, string>): Record<string, 
     const lk = k.toLowerCase();
     if (lk === 'x-hwid' || lk === 'x-device-id' || lk.startsWith('x-device-') || lk.startsWith('x-ver-')) continue;
     if (lk === 'user-agent') {
-      out[k] = `Detent/${DETENT_VERSION}`; // the preset UA embeds the user id — replace it with a neutral one
+      out[k] = `Dizo/${DIZO_VERSION}`; // the preset UA embeds the user id — replace it with a neutral one
       continue;
     }
     out[k] = v;

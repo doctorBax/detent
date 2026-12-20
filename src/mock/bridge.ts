@@ -1,12 +1,12 @@
 // Browser-only mock of the Electron bridge, used for design iteration,
 // screenshots and UI e2e in plain Chromium (vite dev server).
-// In the real app `window.detent` is injected by the preload script.
+// In the real app `window.dizo` is injected by the preload script.
 import type {
   AddSubscriptionInput,
   AppSettings,
   Bootstrap,
   ConnectionsState,
-  DetentBridge,
+  DizoBridge,
   EditSubscriptionInput,
   LogLine,
   PingState,
@@ -44,7 +44,7 @@ function demoData(): { servers: ServerProfile[]; subscriptions: Subscription[] }
     id: 'sub-reserve',
     name: 'Резерв',
     url: 'https://backup.example.com/sub/xyz',
-    userAgentPreset: 'detent',
+    userAgentPreset: 'dizo',
     customUserAgent: null,
     sendHwid: false,
     allowInsecureHttp: false,
@@ -198,7 +198,7 @@ function phaseToSnapshot(inputPhase: TunnelSnapshot['phase'] | 'auto-switched', 
   return base;
 }
 
-export function createMockBridge(): DetentBridge {
+export function createMockBridge(): DizoBridge {
   const params = new URLSearchParams(window.location.search);
   const { servers, subscriptions } = demoData();
   const initialPhase = (params.get('phase') as TunnelSnapshot['phase'] | 'auto-switched' | null) ?? 'disconnected';
@@ -302,7 +302,7 @@ export function createMockBridge(): DetentBridge {
   trafficTimer = window.setInterval(tickTraffic, 1000);
   void trafficTimer;
 
-  const bridge: DetentBridge = {
+  const bridge: DizoBridge = {
     isElectron: true,
     async bootstrap(): Promise<Bootstrap> {
       return {
@@ -312,7 +312,7 @@ export function createMockBridge(): DetentBridge {
         tunnel: snapshot,
         ping,
         traffic: { ...traffic },
-        appInfo: { version: '0.1.6', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Detent', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
+        appInfo: { version: '0.1.6', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Dizo', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
         rules: RULES,
       };
     },
@@ -434,7 +434,7 @@ export function createMockBridge(): DetentBridge {
           if (!inp.url || !/^https?:\/\//.test(inp.url)) return { ok: false, error: 'Некорректная ссылка' };
           await new Promise((r) => setTimeout(r, 900));
           const id = `sub-${Date.now()}`;
-          subscriptions.push({ id, name: inp.name || 'Новая подписка', url: inp.url, userAgentPreset: inp.userAgentPreset ?? 'detent', customUserAgent: inp.customUserAgent ?? null, sendHwid: inp.sendHwid !== false, allowInsecureHttp: !!inp.allowInsecureHttp, autoUpdate: inp.autoUpdate ?? true, updateIntervalMin: inp.updateIntervalMin ?? 24, lastUpdatedAt: Date.now(), lastError: null, expireAt: null, totalBytes: null, usedBytes: null });
+          subscriptions.push({ id, name: inp.name || 'Новая подписка', url: inp.url, userAgentPreset: inp.userAgentPreset ?? 'dizo', customUserAgent: inp.customUserAgent ?? null, sendHwid: inp.sendHwid !== false, allowInsecureHttp: !!inp.allowInsecureHttp, autoUpdate: inp.autoUpdate ?? true, updateIntervalMin: inp.updateIntervalMin ?? 24, lastUpdatedAt: Date.now(), lastError: null, expireAt: null, totalBytes: null, usedBytes: null });
           servers.unshift({ id: `${id}-1`, subscriptionId: id, name: '🇩🇪 Германия, Новый-1', type: 'vless', server: 'new1.example.com', port: 443, outbound: {}, pinned: false, hidden: false, order: 0, lastUsedAt: null, lastDelayMs: null, lastProbeAt: null, countryCode: 'DE' });
           emitData();
           return { ok: true, data: { added: 1, skipped: 0, subscriptionId: id } };
@@ -526,7 +526,7 @@ export function createMockBridge(): DetentBridge {
           const blob = new Blob([JSON.stringify({ servers, subscriptions, settings }, null, 2)], { type: 'application/json' });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
-          a.download = 'detent-backup.json';
+          a.download = 'dizo-backup.json';
           a.click();
           return { ok: true };
         }

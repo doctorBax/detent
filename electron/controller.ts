@@ -76,7 +76,7 @@ function coreBinaryName(): string {
 }
 
 /** GitHub repository that hosts releases (auto-update source). */
-export const UPDATE_REPO = 'doctorBax/detent';
+export const UPDATE_REPO = 'doctorBax/dizo';
 
 function versionParts(v: string): number[] {
   return v.replace(/^v/i, '').split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
@@ -416,7 +416,7 @@ export class AppController extends EventEmitter implements EngineHost {
     };
     try {
       const res = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, {
-        headers: { 'User-Agent': 'Detent-Updater', Accept: 'application/vnd.github+json' },
+        headers: { 'User-Agent': 'Dizo-Updater', Accept: 'application/vnd.github+json' },
         signal: AbortSignal.timeout(10_000),
       });
       if (res.status === 404) return { ok: true, data: base };
@@ -431,12 +431,12 @@ export class AppController extends EventEmitter implements EngineHost {
       const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
       const assetPattern =
         process.platform === 'darwin'
-          ? new RegExp(`^Detent-.*-${arch}\\.dmg$`, 'i')
-          : /^Detent-Setup-.*\.exe$/i;
+          ? new RegExp(`^Dizo-.*-${arch}\\.dmg$`, 'i')
+          : /^Dizo-Setup-.*\.exe$/i;
       const assets = Array.isArray(j.assets) ? j.assets : [];
       const asset =
         assets.find((a) => assetPattern.test(String(a.name ?? ''))) ??
-        (process.platform === 'darwin' ? assets.find((a) => /^Detent-.*\.dmg$/i.test(String(a.name ?? ''))) : undefined);
+        (process.platform === 'darwin' ? assets.find((a) => /^Dizo-.*\.dmg$/i.test(String(a.name ?? ''))) : undefined);
       const available = !!latest && isNewerVersion(latest, current);
       return {
         ok: true,
@@ -462,11 +462,11 @@ export class AppController extends EventEmitter implements EngineHost {
     }
     try {
       const isMac = process.platform === 'darwin';
-      const fileName = path.basename(new URL(url).pathname).replace(/[^A-Za-z0-9._-]/g, '_') || (isMac ? 'Detent.dmg' : 'Detent-Setup.exe');
+      const fileName = path.basename(new URL(url).pathname).replace(/[^A-Za-z0-9._-]/g, '_') || (isMac ? 'Dizo.dmg' : 'Dizo-Setup.exe');
       const dest = path.join(isMac ? appDownloadsDir() : os.tmpdir(), fileName);
       this.core.logApp('info', `downloading update: ${fileName}`);
       const res = await fetch(url, {
-        headers: { 'User-Agent': 'Detent-Updater' },
+        headers: { 'User-Agent': 'Dizo-Updater' },
         signal: AbortSignal.timeout(120_000),
       });
       if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
@@ -475,7 +475,7 @@ export class AppController extends EventEmitter implements EngineHost {
       fs.writeFileSync(dest, buf);
       if (isMac) {
         // Unsigned/ad-hoc macOS builds cannot replace themselves silently: open the DMG in Finder
-        // so the user can drag Detent into Applications, then quit themselves before relaunching.
+        // so the user can drag Dizo into Applications, then quit themselves before relaunching.
         this.core.logApp('info', `opening update image: ${dest}`);
         const child = spawn('open', [dest], { detached: true, stdio: 'ignore' });
         child.unref();
@@ -650,7 +650,7 @@ export class AppController extends EventEmitter implements EngineHost {
       if (name) sub.name = name;
     }
     if (patch.userAgentPreset !== undefined) {
-      const preset = ['detent', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(patch.userAgentPreset) ? patch.userAgentPreset : sub.userAgentPreset;
+      const preset = ['dizo', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(patch.userAgentPreset) ? patch.userAgentPreset : sub.userAgentPreset;
       const custom = preset === 'custom' ? (patch.customUserAgent ?? sub.customUserAgent ?? '').trim() || null : null;
       if (preset !== sub.userAgentPreset || custom !== sub.customUserAgent) refresh = true;
       sub.userAgentPreset = preset;
@@ -841,10 +841,10 @@ export class AppController extends EventEmitter implements EngineHost {
   private async exportData(): Promise<CommandResult> {
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    const target = await this.opts.pickSavePath(`detent-backup-${stamp}.json`);
+    const target = await this.opts.pickSavePath(`dizo-backup-${stamp}.json`);
     if (!target) return { ok: false, error: 'cancelled' };
     const payload = {
-      app: 'detent',
+      app: 'dizo',
       version: 1,
       exportedAt: new Date().toISOString(),
       settings: this.store.dataRef.settings,
@@ -869,7 +869,7 @@ export class AppController extends EventEmitter implements EngineHost {
       return { ok: false, error: 'Файл не является корректным JSON' };
     }
     if (!j || typeof j !== 'object' || !Array.isArray(j.servers)) {
-      return { ok: false, error: 'Не похоже на резервную копию Detent' };
+      return { ok: false, error: 'Не похоже на резервную копию Dizo' };
     }
     if (this.engine.isActive()) await this.engine.disconnect();
     this.dataEpoch++;

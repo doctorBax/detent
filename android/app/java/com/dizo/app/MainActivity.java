@@ -1,4 +1,4 @@
-package com.detent.app;
+package com.dizo.app;
 
 import android.app.Activity;
 import android.content.ClipData;
@@ -37,16 +37,16 @@ import java.util.Set;
 
 /**
  * Single-screen WebView shell. The Android WebView runs the same React UI as the desktop app
- * (assets/web = esbuild bundle of src/App.tsx); a JS bridge (window.detent) adapts that UI's
- * DetentBridge contract onto the DetentNative interface implemented here. State lives in the
+ * (assets/web = esbuild bundle of src/App.tsx); a JS bridge (window.dizo) adapts that UI's
+ * DizoBridge contract onto the DizoNative interface implemented here. State lives in the
  * WebView (localStorage) and the config JSON is produced by the shared TypeScript builders.
  */
 public class MainActivity extends Activity implements Events.Sink {
     private static final int REQ_VPN = 1001;
     private static final int REQ_NOTIF = 1002;
-    private static final String TAG = "DetentMain";
+    private static final String TAG = "DizoMain";
     private static final int MAX_BODY = 8 * 1024 * 1024;
-    static final String EXTRA_TILE_TOGGLE = "detent_tile_toggle";
+    static final String EXTRA_TILE_TOGGLE = "dizo_tile_toggle";
 
     private WebView webView;
     private String pendingConfig = null;
@@ -95,7 +95,7 @@ public class MainActivity extends Activity implements Events.Sink {
                 dispatchPendingToggle();
             }
         });
-        webView.addJavascriptInterface(new Bridge(), "DetentNative");
+        webView.addJavascriptInterface(new Bridge(), "DizoNative");
         setContentView(webView);
         if (getIntent() != null && getIntent().getBooleanExtra(EXTRA_TILE_TOGGLE, false)) {
             pendingTileToggle = true;
@@ -104,7 +104,7 @@ public class MainActivity extends Activity implements Events.Sink {
         startNetworkMonitor();
         requestNotificationPermission();
         // Persistent foreground notification with the selected server and Start/Stop action.
-        DetentVpnService.startIdle(this);
+        DizoVpnService.startIdle(this);
         webView.loadUrl("file:///android_asset/web/index.html");
     }
 
@@ -122,7 +122,7 @@ public class MainActivity extends Activity implements Events.Sink {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_NOTIF) DetentVpnService.refreshNotificationStatic();
+        if (requestCode == REQ_NOTIF) DizoVpnService.refreshNotificationStatic();
     }
 
     @Override
@@ -144,7 +144,7 @@ public class MainActivity extends Activity implements Events.Sink {
         WebView w = webView;
         if (w != null && pageLoaded) {
             try {
-                w.evaluateJavascript("window.__detentResume&&window.__detentResume()", null);
+                w.evaluateJavascript("window.__dizoResume&&window.__dizoResume()", null);
             } catch (Throwable ignored) {
                 /* ignore */
             }
@@ -177,7 +177,7 @@ public class MainActivity extends Activity implements Events.Sink {
         if (w == null) return;
         pendingTileToggle = false;
         try {
-            w.evaluateJavascript("window.__detentTileToggle&&window.__detentTileToggle()", null);
+            w.evaluateJavascript("window.__dizoTileToggle&&window.__dizoTileToggle()", null);
         } catch (Throwable ignored) {
             /* ignore */
         }
@@ -249,7 +249,7 @@ public class MainActivity extends Activity implements Events.Sink {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm == null) return;
-            HandlerThread ht = new HandlerThread("detent-netmon");
+            HandlerThread ht = new HandlerThread("dizo-netmon");
             ht.start();
             networkThread = ht;
             networkHandler = new Handler(ht.getLooper());
@@ -330,7 +330,7 @@ public class MainActivity extends Activity implements Events.Sink {
         stopNetworkMonitor();
         if (webView != null) {
             try {
-                webView.removeJavascriptInterface("DetentNative");
+                webView.removeJavascriptInterface("DizoNative");
                 webView.destroy();
             } catch (Throwable ignored) {
                 /* ignore */
@@ -347,7 +347,7 @@ public class MainActivity extends Activity implements Events.Sink {
             if (w == null) return;
             try {
                 w.evaluateJavascript(
-                        "window.__detentFromNative&&window.__detentFromNative(" + JSONObject.quote(type) + "," + JSONObject.quote(json) + ")",
+                        "window.__dizoFromNative&&window.__dizoFromNative(" + JSONObject.quote(type) + "," + JSONObject.quote(json) + ")",
                         null);
             } catch (Throwable ignored) {
                 /* ignore */
@@ -359,7 +359,7 @@ public class MainActivity extends Activity implements Events.Sink {
     public void onBackPressed() {
         WebView w = webView;
         if (w != null) {
-            w.evaluateJavascript("window.__detentBack&&window.__detentBack()", null);
+            w.evaluateJavascript("window.__dizoBack&&window.__dizoBack()", null);
         } else {
             super.onBackPressed();
         }
@@ -372,7 +372,7 @@ public class MainActivity extends Activity implements Events.Sink {
         try {
             prep = VpnService.prepare(this);
         } catch (Throwable e) {
-            DetentVpnService.emitState("failed", "vpn_prepare: " + e.getMessage());
+            DizoVpnService.emitState("failed", "vpn_prepare: " + e.getMessage());
             return;
         }
         if (prep != null) {
@@ -383,7 +383,7 @@ public class MainActivity extends Activity implements Events.Sink {
                 startActivityForResult(prep, REQ_VPN);
             } catch (Throwable e) {
                 pendingConfig = null;
-                DetentVpnService.emitState("failed", "vpn_prepare: " + e.getMessage());
+                DizoVpnService.emitState("failed", "vpn_prepare: " + e.getMessage());
             }
             return;
         }
@@ -392,26 +392,26 @@ public class MainActivity extends Activity implements Events.Sink {
 
     private void startVpnService(String config, int clashPort, boolean killSwitch) {
         try {
-            Intent i = new Intent(this, DetentVpnService.class);
-            i.setAction(DetentVpnService.ACTION_START);
-            i.putExtra(DetentVpnService.EXTRA_CONFIG, config);
-            i.putExtra(DetentVpnService.EXTRA_CLASH_PORT, clashPort);
-            i.putExtra(DetentVpnService.EXTRA_KILL_SWITCH, killSwitch);
+            Intent i = new Intent(this, DizoVpnService.class);
+            i.setAction(DizoVpnService.ACTION_START);
+            i.putExtra(DizoVpnService.EXTRA_CONFIG, config);
+            i.putExtra(DizoVpnService.EXTRA_CLASH_PORT, clashPort);
+            i.putExtra(DizoVpnService.EXTRA_KILL_SWITCH, killSwitch);
             startForegroundService(i);
         } catch (Throwable e) {
             Log.e(TAG, "startVpnService", e);
-            DetentVpnService.emitState("failed", e.getMessage() != null ? e.getMessage() : e.toString());
+            DizoVpnService.emitState("failed", e.getMessage() != null ? e.getMessage() : e.toString());
         }
     }
 
     private void vpnStop() {
         try {
-            Intent i = new Intent(this, DetentVpnService.class);
-            i.setAction(DetentVpnService.ACTION_STOP);
+            Intent i = new Intent(this, DizoVpnService.class);
+            i.setAction(DizoVpnService.ACTION_STOP);
             startService(i);
         } catch (Throwable e) {
             // Service is not running: make sure the UI is not stuck in "disconnecting".
-            DetentVpnService.emitState("disconnected", null);
+            DizoVpnService.emitState("disconnected", null);
         }
     }
 
@@ -427,7 +427,7 @@ public class MainActivity extends Activity implements Events.Sink {
         if (resultCode == RESULT_OK && cfg != null) {
             startVpnService(cfg, port, ks);
         } else {
-            DetentVpnService.permissionDenied();
+            DizoVpnService.permissionDenied();
         }
     }
 
@@ -492,7 +492,7 @@ public class MainActivity extends Activity implements Events.Sink {
                 }
             }
             Events.emit("http", res);
-        }, "detent-http").start();
+        }, "dizo-http").start();
     }
 
     private static String readBody(InputStream is) throws Exception {
@@ -516,7 +516,7 @@ public class MainActivity extends Activity implements Events.Sink {
     }
 
     private void probeStartAsync(final String id, final String config, final int clashPort, final String secret, final String targetsJson) {
-        new Thread(new ProbeRunner(getApplicationContext(), id, config, clashPort, secret, targetsJson), "detent-probe").start();
+        new Thread(new ProbeRunner(getApplicationContext(), id, config, clashPort, secret, targetsJson), "dizo-probe").start();
     }
 
     // ------------------------------------------------------------ JS bridge
@@ -558,7 +558,7 @@ public class MainActivity extends Activity implements Events.Sink {
             runOnUiThread(() -> {
                 try {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Detent", text != null ? text : ""));
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Dizo", text != null ? text : ""));
                 } catch (Throwable ignored) {
                     /* ignore */
                 }
@@ -627,7 +627,7 @@ public class MainActivity extends Activity implements Events.Sink {
 
         @JavascriptInterface
         public void setServerName(final String name) {
-            runOnUiThread(() -> DetentVpnService.updateServerName(name));
+            runOnUiThread(() -> DizoVpnService.updateServerName(name));
         }
 
         @JavascriptInterface
@@ -637,7 +637,7 @@ public class MainActivity extends Activity implements Events.Sink {
 
         @JavascriptInterface
         public String vpnStatus() {
-            return DetentVpnService.statusJson().toString();
+            return DizoVpnService.statusJson().toString();
         }
 
         @JavascriptInterface

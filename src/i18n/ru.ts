@@ -1,5 +1,5 @@
 export const ru = {
-  'app.name': 'Detent',
+  'app.name': 'Dizo',
   'tab.home': 'Главная',
   'tab.stats': 'Статистика',
   'tab.settings': 'Настройки',
@@ -34,11 +34,11 @@ export const ru = {
   'action.reset': 'Сбросить',
   'confirm.ok': 'ОК',
   'tun.promptAll':
-    '«Весь трафик» перехватывает только приложения, которые используют системный прокси. Steam и игры идут мимо туннеля — для них нужен режим TUN. После нажатия ОК появится запрос UAC, и Detent перезапустится с правами администратора. Включить?',
+    '«Весь трафик» перехватывает только приложения, которые используют системный прокси. Steam и игры идут мимо туннеля — для них нужен режим TUN. После нажатия ОК появится запрос UAC, и Dizo перезапустится с правами администратора. Включить?',
   'tun.promptAllElevated':
     '«Весь трафик» перехватывает только приложения, которые используют системный прокси. Steam и игры идут мимо туннеля — для них нужен режим TUN. Нажмите ОК, чтобы переключить подключение на TUN.',
   'tun.promptAdmin':
-    'Для режима TUN нужны права администратора. После нажатия ОК появится запрос UAC, и Detent перезапустится. Продолжить?',
+    'Для режима TUN нужны права администратора. После нажатия ОК появится запрос UAC, и Dizo перезапустится. Продолжить?',
 
   // home
   'home.auto': 'Авто',
@@ -96,7 +96,7 @@ export const ru = {
   'err.e.noServersFound': 'Серверы не найдены',
   'err.e.fileTooBig': 'Файл слишком большой',
   'err.e.badJson': 'Файл не является корректным JSON',
-  'err.e.badBackup': 'Не похоже на резервную копию Detent',
+  'err.e.badBackup': 'Не похоже на резервную копию Dizo',
   'err.e.other': 'Ошибка: {err}',
 
   // servers screen
@@ -161,7 +161,7 @@ export const ru = {
   'add.subNamePh': 'Например, «Мой провайдер»',
   'add.advanced': 'Дополнительно',
   'add.uaPreset': 'Представляться как',
-  'add.ua.detent': 'Detent',
+  'add.ua.dizo': 'Dizo',
   'add.ua.happ': 'Happ',
   'add.ua.incy': 'INCY',
   'add.ua.v2rayn': 'v2rayN',
@@ -307,7 +307,7 @@ export const ru = {
   'update.install': 'Обновить',
   'update.downloading': 'Скачиваем обновление…',
   'update.downloadFailed': 'Не удалось скачать обновление: {err}',
-  'update.dmgOpened': 'Образ обновления открыт в Finder — перетащите Detent в «Программы» и запустите заново',
+  'update.dmgOpened': 'Образ обновления открыт в Finder — перетащите Dizo в «Программы» и запустите заново',
 
   // rules
   'rules.title': 'Активные правила',
@@ -363,7 +363,7 @@ export const ru = {
   'logs.app': 'приложение',
 
   // tray
-  'tray.show': 'Открыть Detent',
+  'tray.show': 'Открыть Dizo',
   'tray.connect': 'Подключить',
   'tray.disconnect': 'Отключить',
   'tray.recent': 'Серверы',

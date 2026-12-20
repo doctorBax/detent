@@ -1,4 +1,4 @@
-package com.detent.app;
+package com.dizo.app;
 
 import io.nekohasekai.libbox.BridgeOptions;
 import io.nekohasekai.libbox.BridgeSession;
@@ -16,7 +16,7 @@ import io.nekohasekai.libbox.WIFIState;
 
 /**
  * Default implementations for the libbox PlatformInterface (libbox v1.14.9 has 26 methods; the app only
- * needs tun + socket protection + interfaces + platform DNS). DetentVpnService and the probe platform
+ * needs tun + socket protection + interfaces + platform DNS). DizoVpnService and the probe platform
  * override the ones they actually use; both share AndroidNet / AndroidDnsTransport.
  */
 interface PlatformDefaults extends PlatformInterface {

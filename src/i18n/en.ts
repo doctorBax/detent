@@ -1,7 +1,7 @@
 import type { DictKey } from './ru';
 
 export const en: Record<DictKey, string> = {
-  'app.name': 'Detent',
+  'app.name': 'Dizo',
   'tab.home': 'Home',
   'tab.stats': 'Statistics',
   'tab.settings': 'Settings',
@@ -35,10 +35,10 @@ export const en: Record<DictKey, string> = {
   'action.reset': 'Reset',
   'confirm.ok': 'OK',
   'tun.promptAll':
-    '“All traffic” only captures apps that use the system proxy. Steam and games bypass the tunnel — they need TUN mode. After you press OK, a UAC prompt will appear and Detent will relaunch as administrator. Enable?',
+    '“All traffic” only captures apps that use the system proxy. Steam and games bypass the tunnel — they need TUN mode. After you press OK, a UAC prompt will appear and Dizo will relaunch as administrator. Enable?',
   'tun.promptAllElevated':
     '“All traffic” only captures apps that use the system proxy. Steam and games bypass the tunnel — they need TUN mode. Press OK to switch the connection to TUN.',
-  'tun.promptAdmin': 'TUN mode requires administrator rights. After you press OK, a UAC prompt will appear and Detent will relaunch. Continue?',
+  'tun.promptAdmin': 'TUN mode requires administrator rights. After you press OK, a UAC prompt will appear and Dizo will relaunch. Continue?',
 
   'home.auto': 'Auto',
   'home.autoTip': 'Automatic failover is on',
@@ -94,7 +94,7 @@ export const en: Record<DictKey, string> = {
   'err.e.noServersFound': 'No servers found',
   'err.e.fileTooBig': 'The file is too large',
   'err.e.badJson': 'The file is not valid JSON',
-  'err.e.badBackup': 'This does not look like a Detent backup',
+  'err.e.badBackup': 'This does not look like a Dizo backup',
   'err.e.other': 'Error: {err}',
 
   'servers.title': 'Servers',
@@ -157,7 +157,7 @@ export const en: Record<DictKey, string> = {
   'add.subNamePh': 'e.g. “My provider”',
   'add.advanced': 'Advanced',
   'add.uaPreset': 'Identify as',
-  'add.ua.detent': 'Detent',
+  'add.ua.dizo': 'Dizo',
   'add.ua.happ': 'Happ',
   'add.ua.incy': 'INCY',
   'add.ua.v2rayn': 'v2rayN',
@@ -301,7 +301,7 @@ export const en: Record<DictKey, string> = {
   'update.install': 'Update',
   'update.downloading': 'Downloading update…',
   'update.downloadFailed': 'Couldn’t download the update: {err}',
-  'update.dmgOpened': 'The update image is open in Finder — drag Detent to Applications and relaunch',
+  'update.dmgOpened': 'The update image is open in Finder — drag Dizo to Applications and relaunch',
 
   'rules.title': 'Active rules',
   'rules.mode': 'Mode',
@@ -354,7 +354,7 @@ export const en: Record<DictKey, string> = {
   'logs.core': 'core',
   'logs.app': 'app',
 
-  'tray.show': 'Open Detent',
+  'tray.show': 'Open Dizo',
   'tray.connect': 'Connect',
   'tray.disconnect': 'Disconnect',
   'tray.recent': 'Servers',

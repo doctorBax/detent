@@ -1,9 +1,9 @@
-// Android implementation of the desktop UI's DetentBridge contract (window.detent).
+// Android implementation of the desktop UI's DizoBridge contract (window.dizo).
 //
 // The Android WebView renders the exact same React app as Windows (src/App.tsx); this module is
 // what the Electron main process would otherwise be: it owns the persisted data (localStorage),
 // builds sing-box configs with the shared builder, drives the native VpnService / ProbeRunner via
-// DetentNative, implements failover health checks, subscription fetching/auto-updates, the Clash
+// DizoNative, implements failover health checks, subscription fetching/auto-updates, the Clash
 // API traffic inspector, backup export/import and app logs — and maps all of it into the
 // TunnelSnapshot / PingState / TrafficState / ConnectionsState shapes the UI renders.
 
@@ -22,7 +22,7 @@ import {
   type ConnectionEntry,
   type ConnectionsState,
   type DailyTraffic,
-  type DetentBridge,
+  type DizoBridge,
   type EditSubscriptionInput,
   type EngineEvent,
   type ImportResult,
@@ -70,7 +70,7 @@ interface HttpResult {
   error?: string;
 }
 
-interface DetentNative {
+interface DizoNative {
   getInfo(): string;
   httpFetch(id: string, url: string, headersJson: string, timeoutMs?: number): void;
   httpDelete?(id: string, url: string, headersJson: string, timeoutMs?: number): void;
@@ -89,19 +89,19 @@ interface DetentNative {
 
 declare global {
   interface Window {
-    DetentNative?: DetentNative;
-    __detentFromNative?: (type: string, payload: string) => void;
-    __detentBack?: () => void;
-    __detentTileToggle?: () => void;
-    __detentResume?: () => void;
-    __detentTestHooks?: Record<string, unknown>;
+    DizoNative?: DizoNative;
+    __dizoFromNative?: (type: string, payload: string) => void;
+    __dizoBack?: () => void;
+    __dizoTileToggle?: () => void;
+    __dizoResume?: () => void;
+    __dizoTestHooks?: Record<string, unknown>;
   }
 }
 
 type NativeVpnState = 'disconnected' | 'connecting' | 'connected' | 'disconnecting' | 'failed';
 
-const STORE_KEY = 'detent.android.v1';
-const ERR_NOT_BACKUP = 'Не похоже на резервную копию Detent';
+const STORE_KEY = 'dizo.android.v1';
+const ERR_NOT_BACKUP = 'Не похоже на резервную копию Dizo';
 const ERR_BAD_JSON = 'Файл не является корректным JSON';
 
 function randomHex(n: number): string {
@@ -205,9 +205,9 @@ function sanitizeSubs(list: unknown): Subscription[] {
       id: s.id,
       name: typeof s.name === 'string' ? s.name : 'Подписка',
       url: s.url,
-      userAgentPreset: (['detent', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(s.userAgentPreset ?? '')
+      userAgentPreset: (['dizo', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(s.userAgentPreset ?? '')
         ? s.userAgentPreset
-        : 'detent') as UaPreset,
+        : 'dizo') as UaPreset,
       customUserAgent: typeof s.customUserAgent === 'string' ? s.customUserAgent : null,
       sendHwid: !!s.sendHwid,
       allowInsecureHttp: !!s.allowInsecureHttp,
@@ -234,9 +234,9 @@ const ROUTING_LABELS: Record<RoutingMode, string> = {
   subscription: 'Из подписки',
 };
 
-export function createAndroidBridge(): DetentBridge {
-  const Native: DetentNative | undefined = window.DetentNative;
-  const hooks: Record<string, unknown> = window.__detentTestHooks && typeof window.__detentTestHooks === 'object' ? window.__detentTestHooks : {};
+export function createAndroidBridge(): DizoBridge {
+  const Native: DizoNative | undefined = window.DizoNative;
+  const hooks: Record<string, unknown> = window.__dizoTestHooks && typeof window.__dizoTestHooks === 'object' ? window.__dizoTestHooks : {};
   const hookNum = (name: string, fallback: number): number => {
     const v = hooks[name];
     return typeof v === 'number' && v >= 0 ? v : fallback;
@@ -1373,7 +1373,7 @@ export function createAndroidBridge(): DetentBridge {
       if (name) sub.name = name;
     }
     if (patch.userAgentPreset !== undefined) {
-      const preset = ['detent', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(patch.userAgentPreset) ? patch.userAgentPreset : sub.userAgentPreset;
+      const preset = ['dizo', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(patch.userAgentPreset) ? patch.userAgentPreset : sub.userAgentPreset;
       const custom = preset === 'custom' ? (patch.customUserAgent ?? sub.customUserAgent ?? '').trim() || null : null;
       if (preset !== sub.userAgentPreset || custom !== sub.customUserAgent) refresh = true;
       sub.userAgentPreset = preset;
@@ -1495,7 +1495,7 @@ export function createAndroidBridge(): DetentBridge {
 
   function exportBackup(): CommandResult {
     const payload = {
-      app: 'detent',
+      app: 'dizo',
       version: 1,
       exportedAt: new Date().toISOString(),
       settings,
@@ -1817,7 +1817,7 @@ export function createAndroidBridge(): DetentBridge {
     }
   }
 
-  window.__detentFromNative = (type: string, payload: string) => {
+  window.__dizoFromNative = (type: string, payload: string) => {
     try {
       handleNativeEvent(type, JSON.parse(payload));
     } catch (e) {
@@ -1826,12 +1826,12 @@ export function createAndroidBridge(): DetentBridge {
     }
   };
 
-  // Quick Settings tile asks the WebView to toggle the tunnel (see MainActivity/DetentTileService).
-  window.__detentTileToggle = () => {
+  // Quick Settings tile asks the WebView to toggle the tunnel (see MainActivity/DizoTileService).
+  window.__dizoTileToggle = () => {
     void command({ type: 'toggle' });
   };
 
-  window.__detentResume = () => syncNetworkOnResume();
+  window.__dizoResume = () => syncNetworkOnResume();
 
   window.addEventListener('offline', onOffline);
   window.addEventListener('online', onOnline);
@@ -1906,7 +1906,7 @@ export function createAndroidBridge(): DetentBridge {
 
   // ------------------------------------------------------------------ updates
 
-  const UPDATE_REPO = 'doctorBax/detent';
+  const UPDATE_REPO = 'doctorBax/dizo';
 
   function isNewerVersion(candidate: string, current: string): boolean {
     const a = candidate.replace(/^v/i, '').split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
@@ -1933,7 +1933,7 @@ export function createAndroidBridge(): DetentBridge {
     if (!Native) return { ok: true, data: base };
     const res = await nativeHttp(
       `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`,
-      { Accept: 'application/vnd.github+json', 'User-Agent': 'Detent-Updater' },
+      { Accept: 'application/vnd.github+json', 'User-Agent': 'Dizo-Updater' },
       10000,
     );
     if (res.error) return { ok: false, error: res.error };
@@ -1947,7 +1947,7 @@ export function createAndroidBridge(): DetentBridge {
         assets?: { name?: string; browser_download_url?: string }[];
       };
       const latest = String(j.tag_name ?? '').replace(/^v/i, '');
-      const asset = (Array.isArray(j.assets) ? j.assets : []).find((a) => /^Detent-android-.*\.apk$/i.test(String(a.name ?? '')));
+      const asset = (Array.isArray(j.assets) ? j.assets : []).find((a) => /^Dizo-android-.*\.apk$/i.test(String(a.name ?? '')));
       const data: UpdateInfo = {
         current,
         latest: latest || current,
@@ -2184,7 +2184,7 @@ export function createAndroidBridge(): DetentBridge {
         startTrafficPolling();
       }
     }
-    logApp('info', `Detent ${info.version} · sing-box ${info.coreVersion} · Android ${info.sdkInt}`);
+    logApp('info', `Dizo ${info.version} · sing-box ${info.coreVersion} · Android ${info.sdkInt}`);
     window.setTimeout(() => {
       void runAutoUpdates();
     }, 1500);

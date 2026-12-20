@@ -31,6 +31,6 @@ export function errorText(t: TFunc, raw: string | null | undefined): string {
   if (m) return t('err.e.noServersFound') + ` (${m[1]})`;
   if (s === 'Файл слишком большой') return t('err.e.fileTooBig');
   if (s === 'Файл не является корректным JSON') return t('err.e.badJson');
-  if (s === 'Не похоже на резервную копию Detent') return t('err.e.badBackup');
+  if (s === 'Не похоже на резервную копию Dizo') return t('err.e.badBackup');
   return s;
 }

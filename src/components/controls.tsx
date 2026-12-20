@@ -291,7 +291,7 @@ export function TabBar({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => 
   }, [measure]);
 
   return (
-    <nav className="tabbar" role="tablist" aria-label="Detent" ref={navRef}>
+    <nav className="tabbar" role="tablist" aria-label="Dizo" ref={navRef}>
       <span
         className={classNames('tabbar__pill', pillAnimated && 'tabbar__pill--animated')}
         style={pill ? { transform: `translate3d(${pill.x}px, ${pill.y}px, 0)` } : undefined}

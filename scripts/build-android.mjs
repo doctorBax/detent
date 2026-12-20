@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Builds the Detent Android APK without Gradle:
+// Builds the Dizo Android APK without Gradle:
 //   esbuild (shared TS parsers/config builder -> WebView bundle) -> aapt2 -> javac -> d8 -> zip append -> zipalign -> apksigner
 //
 // Requirements (see android/README.md):
 //   - JDK 17 (JAVA_HOME), Android SDK build-tools + platform (ANDROID_HOME)
 //   - android/libs/libbox.aar   (sing-box v1.14.9 experimental/libbox built with gomobile)
 //
-// Output: release/Detent-android-<version>.apk
+// Output: release/Dizo-android-<version>.apk
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -41,9 +41,9 @@ const JAR = path.join(JAVA_HOME, 'bin', 'jar.exe');
 const KEYTOOL = path.join(JAVA_HOME, 'bin', 'keytool.exe');
 const SYS_TAR = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
 const AAR = path.join(ANDROID, 'libs', 'libbox.aar');
-const KEYSTORE = path.join(ANDROID, 'keystore', 'detent.jks');
-const KS_PASS = 'detent123';
-const KS_ALIAS = 'detent';
+const KEYSTORE = path.join(ANDROID, 'keystore', 'dizo.jks');
+const KS_PASS = 'dizo123';
+const KS_ALIAS = 'dizo';
 
 const log = (...a) => console.log('[android]', ...a);
 
@@ -166,7 +166,7 @@ async function main() {
   const env = { ...process.env, JAVA_HOME };
 
   // 1. Web bundle — the exact same React UI as the desktop app (src/App.tsx + styles) plus the
-  //    Android DetentBridge adapter (android/web/src/bridge.ts) and the shared parsers/config builder.
+  //    Android DizoBridge adapter (android/web/src/bridge.ts) and the shared parsers/config builder.
   log('esbuild web bundle');
   const webOut = path.join(BUILD, 'web');
   await build({
@@ -318,10 +318,10 @@ async function main() {
     fs.mkdirSync(path.dirname(KEYSTORE), { recursive: true });
     run(KEYTOOL, [
       '-genkeypair', '-keystore', KEYSTORE, '-alias', KS_ALIAS, '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000',
-      '-storepass', KS_PASS, '-keypass', KS_PASS, '-dname', 'CN=Detent, O=Detent, C=RU',
+      '-storepass', KS_PASS, '-keypass', KS_PASS, '-dname', 'CN=Dizo, O=Dizo, C=RU',
     ], { env });
   }
-  const outApk = path.join(RELEASE, `Detent-android-${VERSION}.apk`);
+  const outApk = path.join(RELEASE, `Dizo-android-${VERSION}.apk`);
   log('apksigner sign');
   run(JAVA, [
     '-jar', APKSIGNER_JAR, 'sign',

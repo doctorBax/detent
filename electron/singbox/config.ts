@@ -453,7 +453,7 @@ export function buildConfig(opts: BuildOptions): BuiltConfig {
         {
           type: 'tun',
           tag: 'tun-in',
-          interface_name: 'detent-tun',
+          interface_name: 'dizo-tun',
           address: ['172.19.0.1/30', 'fdfe:dcba:9876::1/126'],
           mtu: 9000,
           auto_route: true,

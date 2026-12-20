@@ -1,4 +1,4 @@
-package com.detent.app;
+package com.dizo.app;
 
 import android.net.DnsResolver;
 import android.net.Network;
@@ -36,14 +36,14 @@ import io.nekohasekai.libbox.LocalDNSTransport;
 final class AndroidDnsTransport implements LocalDNSTransport {
     static final AndroidDnsTransport INSTANCE = new AndroidDnsTransport();
 
-    private static final String TAG = "DetentDns";
+    private static final String TAG = "DizoDns";
     private static final int RCODE_NOERROR = 0;
     private static final int RCODE_SERVFAIL = 2;
     private static final int RCODE_NXDOMAIN = 3;
     private static final long LOOKUP_TIMEOUT_MS = 12000;
 
     private static final Executor EXECUTOR = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "detent-dns-cb");
+        Thread t = new Thread(r, "dizo-dns-cb");
         t.setDaemon(true);
         return t;
     });

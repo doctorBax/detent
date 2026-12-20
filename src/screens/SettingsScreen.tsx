@@ -65,7 +65,7 @@ export function SettingsScreen() {
               ))}
             </div>
           ))}
-          <div className="settings__footer"><span>Detent</span><span>sing-box</span><span>MIT</span></div>
+          <div className="settings__footer"><span>Dizo</span><span>sing-box</span><span>MIT</span></div>
         </div>
       </div>
     </div>

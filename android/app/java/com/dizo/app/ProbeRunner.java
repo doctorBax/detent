@@ -1,4 +1,4 @@
-package com.detent.app;
+package com.dizo.app;
 
 import android.content.Context;
 import android.util.Log;
@@ -48,12 +48,12 @@ import io.nekohasekai.libbox.SystemProxyStatus;
  * and shows a bogus 1–2 ms). The best sample is reported (clamped to >= 1 ms).
  *
  * The probe core's outbound sockets are protected from our own tun (ProbePlatform →
- * DetentVpnService.protectFd), so the measurement is independent of whether the VPN is currently up.
+ * DizoVpnService.protectFd), so the measurement is independent of whether the VPN is currently up.
  *
  * One result event per server ("probe"), then "probeDone".
  */
 final class ProbeRunner implements Runnable {
-    private static final String TAG = "DetentProbe";
+    private static final String TAG = "DizoProbe";
     private static final int TCP_PING_TIMEOUT_MS = 4000;
     private static final int KEEPALIVE_SAMPLES = 3;
     private static final int KEEPALIVE_TIMEOUT_MS = 8000;
@@ -74,7 +74,7 @@ final class ProbeRunner implements Runnable {
         @Override
         public void autoDetectInterfaceControl(int fd) throws Exception {
             // While the VPN is up, protect probe sockets from being routed into our own tun.
-            DetentVpnService.protectFd(fd);
+            DizoVpnService.protectFd(fd);
         }
     }
 
@@ -177,7 +177,7 @@ final class ProbeRunner implements Runnable {
                     } finally {
                         pending.countDown();
                     }
-                }, "detent-probe-url");
+                }, "dizo-probe-url");
                 t.start();
             }
             pending.await();
@@ -347,7 +347,7 @@ final class ProbeRunner implements Runnable {
             String req = "GET " + pu.path + " HTTP/1.1\r\n"
                     + "Host: " + pu.hostHeader + "\r\n"
                     + "Connection: keep-alive\r\n"
-                    + "User-Agent: Detent/0.1\r\n"
+                    + "User-Agent: Dizo/0.1\r\n"
                     + "Accept: */*\r\n\r\n";
             byte[] reqBytes = req.getBytes(StandardCharsets.US_ASCII);
 
@@ -605,7 +605,7 @@ final class ProbeRunner implements Runnable {
             int leftMs = (int) Math.max(1, TimeUnit.NANOSECONDS.toMillis(leftNanos));
             Socket socket = new Socket();
             try {
-                DetentVpnService.protectSocket(socket);
+                DizoVpnService.protectSocket(socket);
                 long t0 = System.nanoTime();
                 socket.connect(new InetSocketAddress(address, port), leftMs);
                 return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0);

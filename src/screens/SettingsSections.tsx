@@ -20,7 +20,7 @@ import { applyConnectionMode, applyRoutingMode } from '../lib/tunPrompt';
 import { store, useStore } from '../state/store';
 import type { Pushed } from '../state/store';
 
-const GITHUB_URL = 'https://github.com/doctorBax/detent';
+const GITHUB_URL = 'https://github.com/doctorBax/dizo';
 
 export function themeLabel(t: ReturnType<typeof useI18n>['t'], theme: ThemeSetting): string {
   if (theme === 'dark') return t('settings.themeDark');
@@ -190,7 +190,7 @@ export function SettingsRouting() {
         )}
       </div>
 
-      <div className="settings__footer"><span>Detent</span><span>sing-box</span><span>MIT</span></div>
+      <div className="settings__footer"><span>Dizo</span><span>sing-box</span><span>MIT</span></div>
     </SectionPush>
   );
 }
@@ -444,7 +444,7 @@ export function SettingsAbout() {
           data-orb={orbOn ? 'active' : 'idle'}
           data-accent={settings.accentColor}
           aria-pressed={orbOn}
-          aria-label={orbOn ? 'Detent :D' : 'Detent :\\'}
+          aria-label={orbOn ? 'Dizo :D' : 'Dizo :\\'}
           onClick={() => setOrbOn((v) => !v)}
         >
           <OrbSphere accent={settings.accentColor} active={false} />
@@ -501,7 +501,7 @@ export function SettingsAbout() {
         </div>
       </div>
 
-      <div className="settings__footer"><span>Detent</span><span>sing-box</span><span>MIT</span></div>
+      <div className="settings__footer"><span>Dizo</span><span>sing-box</span><span>MIT</span></div>
     </SectionPush>
   );
 }

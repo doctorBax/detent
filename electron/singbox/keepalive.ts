@@ -3,7 +3,7 @@
 // One TCP/SOCKS5 connection + TLS handshake is opened to the probe URL (gstatic /generate_204);
 // after the warm-up handshake, several HTTP/1.1 GET requests are sent over the SAME connection, so
 // each sample costs ~1 RTT through the proxy instead of the 3–4 RTT of a cold Clash URL-test.
-// Mirrors android/app/java/com/detent/app/ProbeRunner.java.
+// Mirrors android/app/java/com/dizo/app/ProbeRunner.java.
 import net from 'node:net';
 import tls from 'node:tls';
 
@@ -292,7 +292,7 @@ export async function keepAlivePing(opts: KeepAliveOptions, url: string, timeout
       `GET ${target.path} HTTP/1.1\r\n` +
         `Host: ${target.hostHeader}\r\n` +
         `Connection: keep-alive\r\n` +
-        'User-Agent: Detent/0.1\r\n' +
+        'User-Agent: Dizo/0.1\r\n' +
         'Accept: */*\r\n\r\n',
       'ascii',
     );

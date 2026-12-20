@@ -4,7 +4,7 @@ import {
   type AppInfo,
   type AppSettings,
   type ConnectionsState,
-  type DetentBridge,
+  type DizoBridge,
   type LogLine,
   type PingAllProgress,
   type PingState,
@@ -76,8 +76,8 @@ export interface UiState {
 const EMPTY_TRAFFIC: TrafficState = { upBps: 0, downBps: 0, sessionUp: 0, sessionDown: 0, todayUp: 0, todayDown: 0, history: [], daily: [] };
 const EMPTY_CONNECTIONS: ConnectionsState = { entries: [], uploadTotal: 0, downloadTotal: 0, at: 0 };
 
-function getBridge(): { bridge: DetentBridge; isMock: boolean } {
-  if (typeof window !== 'undefined' && window.detent) return { bridge: window.detent, isMock: false };
+function getBridge(): { bridge: DizoBridge; isMock: boolean } {
+  if (typeof window !== 'undefined' && window.dizo) return { bridge: window.dizo, isMock: false };
   return { bridge: createMockBridge(), isMock: true };
 }
 
@@ -107,7 +107,7 @@ const initial: UiState = {
   updateInfo: null,
 };
 
-let bridgeRef: DetentBridge | null = null;
+let bridgeRef: DizoBridge | null = null;
 let toastSeq = 1;
 
 /** Parent route for each pushed screen: moving to it (or to null) is a back/pop, anything else is a push. */
@@ -146,7 +146,7 @@ class Store {
     this.listeners.forEach((l) => l());
   }
 
-  get bridge(): DetentBridge {
+  get bridge(): DizoBridge {
     if (!bridgeRef) bridgeRef = getBridge().bridge;
     return bridgeRef;
   }

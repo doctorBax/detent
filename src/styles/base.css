@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Detent — base + layout
+   Dizo — base + layout
    ========================================================================== */
 
 *,
@@ -545,7 +545,7 @@ html[data-platform='darwin'] .titlebar__brand {
 /* ---------- iOS-style stack navigation via same-document View Transitions ---------- */
 
 .app {
-  view-transition-name: detent-app;
+  view-transition-name: dizo-app;
 }
 
 ::view-transition {
@@ -554,24 +554,24 @@ html[data-platform='darwin'] .titlebar__brand {
 
 /* The live DOM underneath stays interactive while the snapshots animate, so quick taps during
    a push/pop are never swallowed. */
-::view-transition-group(detent-app) {
+::view-transition-group(dizo-app) {
   animation: none;
 }
 
-:root[data-vt='push']::view-transition-old(detent-app),
-:root[data-vt='push']::view-transition-new(detent-app),
-:root[data-vt='pop']::view-transition-old(detent-app),
-:root[data-vt='pop']::view-transition-new(detent-app),
-:root[data-vt='fade']::view-transition-old(detent-app),
-:root[data-vt='fade']::view-transition-new(detent-app) {
+:root[data-vt='push']::view-transition-old(dizo-app),
+:root[data-vt='push']::view-transition-new(dizo-app),
+:root[data-vt='pop']::view-transition-old(dizo-app),
+:root[data-vt='pop']::view-transition-new(dizo-app),
+:root[data-vt='fade']::view-transition-old(dizo-app),
+:root[data-vt='fade']::view-transition-new(dizo-app) {
   mix-blend-mode: normal;
 }
 
-:root[data-vt='push']::view-transition-old(detent-app) {
+:root[data-vt='push']::view-transition-old(dizo-app) {
   z-index: 1;
   animation: vt-push-old 420ms var(--ease-ios) both;
 }
-:root[data-vt='push']::view-transition-new(detent-app) {
+:root[data-vt='push']::view-transition-new(dizo-app) {
   z-index: 2;
   animation: vt-push-new 420ms var(--ease-ios) both;
 }
@@ -587,11 +587,11 @@ html[data-platform='darwin'] .titlebar__brand {
   }
 }
 
-:root[data-vt='pop']::view-transition-old(detent-app) {
+:root[data-vt='pop']::view-transition-old(dizo-app) {
   z-index: 2;
   animation: vt-pop-old 340ms var(--ease-ios) both;
 }
-:root[data-vt='pop']::view-transition-new(detent-app) {
+:root[data-vt='pop']::view-transition-new(dizo-app) {
   z-index: 1;
   animation: vt-pop-new 340ms var(--ease-ios) both;
 }
@@ -608,11 +608,11 @@ html[data-platform='darwin'] .titlebar__brand {
 }
 
 /* Reduced motion: no travel, only a short cross-fade. */
-:root[data-vt='fade']::view-transition-old(detent-app) {
+:root[data-vt='fade']::view-transition-old(dizo-app) {
   z-index: 1;
   animation: vt-fade-out 150ms ease both;
 }
-:root[data-vt='fade']::view-transition-new(detent-app) {
+:root[data-vt='fade']::view-transition-new(dizo-app) {
   z-index: 2;
   animation: vt-fade-in 150ms ease both;
 }

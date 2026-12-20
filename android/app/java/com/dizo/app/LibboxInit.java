@@ -1,4 +1,4 @@
-package com.detent.app;
+package com.dizo.app;
 
 import android.content.Context;
 import android.os.Build;
@@ -35,7 +35,7 @@ final class LibboxInit {
         o.setCommandServerSecret("");
         o.setLogMaxLines(1000);
         o.setDebug(false);
-        o.setCrashReportSource("Detent");
+        o.setCrashReportSource("Dizo");
         o.setAppVersion("1");
         o.setAppMarketingVersion("0.1.6");
         o.setOomKillerEnabled(false);

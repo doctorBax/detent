@@ -113,7 +113,7 @@ class FakeNetwork implements NetworkPort {
 class FakeHost implements EngineHost {
   settings: AppSettings;
   servers: ServerProfile[];
-  subs: Subscription[] = [{ id: 'sub1', name: 'Test Sub', url: 'https://x', userAgentPreset: 'detent', customUserAgent: null, sendHwid: false, allowInsecureHttp: false, autoUpdate: false, updateIntervalMin: 60, lastUpdatedAt: null, lastError: null, expireAt: null, totalBytes: null, usedBytes: null }];
+  subs: Subscription[] = [{ id: 'sub1', name: 'Test Sub', url: 'https://x', userAgentPreset: 'dizo', customUserAgent: null, sendHwid: false, allowInsecureHttp: false, autoUpdate: false, updateIntervalMin: 60, lastUpdatedAt: null, lastError: null, expireAt: null, totalBytes: null, usedBytes: null }];
   snapshots: TunnelSnapshot[] = [];
   pings: PingState[] = [];
   events: EngineEvent[] = [];

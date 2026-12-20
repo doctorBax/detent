@@ -8,11 +8,11 @@
 // newly created Electron views-menu popups (titleless WS_POPUP Chrome_WidgetWin_1 windows) are
 // subclassed and their WM_WINDOWPOSCHANGING is pinned to the position chosen at creation.
 //
-// It uses no Node-API imports (so it works in both electron.exe and the packaged Detent.exe
+// It uses no Node-API imports (so it works in both electron.exe and the packaged Dizo.exe
 // without a delay-load hook): node's loader calls napi_register_module_v1 on require(), the
 // hooks are installed there and the original exports object is returned untouched.
 //
-// Set DETENT_TRAY_GUARD_LOG=<path> to append diagnostics.
+// Set DIZO_TRAY_GUARD_LOG=<path> to append diagnostics.
 
 #define NOMINMAX
 #include <windows.h>
@@ -149,7 +149,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
 void InstallInternal() {
   if (g_installed) return;
   wchar_t buf[MAX_PATH * 2];
-  DWORD n = GetEnvironmentVariableW(L"DETENT_TRAY_GUARD_LOG", buf, MAX_PATH * 2);
+  DWORD n = GetEnvironmentVariableW(L"DIZO_TRAY_GUARD_LOG", buf, MAX_PATH * 2);
   if (n > 0 && n < MAX_PATH * 2) g_log_path.assign(buf, n);
   if (!g_module) {
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,

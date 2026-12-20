@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Downloads the official sing-box binaries for macOS (Apple Silicon + Intel) into
-// resources/bin-darwin/ so electron-builder can bundle them into Detent.app (Resources/bin).
+// resources/bin-darwin/ so electron-builder can bundle them into Dizo.app (Resources/bin).
 // Run on macOS/CI before `electron-builder --mac` (also works on Windows for staging/verification).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -42,11 +42,11 @@ for (const { arch, release } of targets) {
   const file = `sing-box-${VERSION}-darwin-${release}.tar.gz`;
   const url = `https://github.com/SagerNet/sing-box/releases/download/v${VERSION}/${file}`;
   console.log(`[mac-singbox] downloading ${file}`);
-  const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'Detent-Build' } });
+  const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'Dizo-Build' } });
   if (!res.ok) throw new Error(`download failed (${res.status}): ${url}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length < 1024 * 1024) throw new Error(`unexpectedly small archive (${buf.length} bytes): ${url}`);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'detent-singbox-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dizo-singbox-'));
   try {
     const archive = path.join(tmp, file);
     fs.writeFileSync(archive, buf);

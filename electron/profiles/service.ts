@@ -111,7 +111,7 @@ export function newSubscriptionRecord(input: { url: string; name?: string; userA
     id: 'sub' + crypto.randomBytes(5).toString('hex'),
     name: input.name?.trim() || 'Подписка',
     url: input.url,
-    userAgentPreset: input.userAgentPreset ?? 'detent',
+    userAgentPreset: input.userAgentPreset ?? 'dizo',
     customUserAgent: input.customUserAgent ?? null,
     sendHwid: input.sendHwid !== false,
     allowInsecureHttp: !!input.allowInsecureHttp,

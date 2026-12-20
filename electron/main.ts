@@ -9,7 +9,7 @@ import { trayIconName } from './tray-state';
 import { installTrayMenuGuard } from './tray-guard';
 import type { AppSettings, RendererCommand, TunnelSnapshot } from '../shared/types';
 
-const APP_ID = 'com.detent.app';
+const APP_ID = 'com.dizo.app';
 const AUTO_ARGS = ['--autostart', '--minimized'];
 
 protocol.registerSchemesAsPrivileged([
@@ -26,7 +26,7 @@ if (!gotLock) {
   app.setAppUserModelId(APP_ID);
   bootstrapApp().catch((e) => {
     console.error('fatal startup error', e);
-    dialog.showErrorBox('Detent', `Не удалось запустить приложение:\n${String(e)}`);
+    dialog.showErrorBox('Dizo', `Не удалось запустить приложение:\n${String(e)}`);
     app.quit();
   });
 }
@@ -59,6 +59,29 @@ function resourcesDir(): string {
 
 function rendererDir(): string {
   return path.resolve(__dirname, '../renderer');
+}
+
+/**
+ * One-time migration from the app's previous name/bundle id: if the new profile has no config yet
+ * but the old profile directory does, copy the config (servers, subscriptions, settings, identity)
+ * and daily traffic so the user keeps their setup after upgrading.
+ */
+function migrateLegacyUserData(dataDir: string): void {
+  try {
+    const oldDir = path.join(app.getPath('appData'), 'Detent');
+    if (path.resolve(oldDir) === path.resolve(dataDir)) return;
+    const src = path.join(oldDir, 'detent.json');
+    const dst = path.join(dataDir, 'dizo.json');
+    if (!fs.existsSync(src) || fs.existsSync(dst)) return;
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.copyFileSync(src, dst);
+    const dailyName = 'daily-traffic.json';
+    if (fs.existsSync(path.join(oldDir, dailyName)) && !fs.existsSync(path.join(dataDir, dailyName))) {
+      fs.copyFileSync(path.join(oldDir, dailyName), path.join(dataDir, dailyName));
+    }
+  } catch {
+    /* migration is best-effort and must never block startup */
+  }
 }
 
 function tl(ru: string, en: string): string {
@@ -113,6 +136,7 @@ async function bootstrapApp(): Promise<void> {
   const binDir = !app.isPackaged && process.platform === 'darwin' ? path.join(resDir, 'bin-darwin') : path.join(resDir, 'bin');
   const iconsDir = path.join(resDir, 'icons');
   const dataDir = app.getPath('userData');
+  migrateLegacyUserData(dataDir);
   const locale = app.getLocale();
 
   // ---- app:// protocol serving the built renderer with strict CSP ----
@@ -148,7 +172,7 @@ async function bootstrapApp(): Promise<void> {
     appVersion: app.getVersion(),
     pickSavePath: async (defaultName) => {
       const opts: Electron.SaveDialogOptions = {
-        title: 'Detent',
+        title: 'Dizo',
         defaultPath: path.join(app.getPath('documents'), defaultName),
         filters: [{ name: 'JSON', extensions: ['json'] }],
       };
@@ -157,7 +181,7 @@ async function bootstrapApp(): Promise<void> {
     },
     pickOpenPath: async () => {
       const opts: Electron.OpenDialogOptions = {
-        title: 'Detent',
+        title: 'Dizo',
         properties: ['openFile'],
         filters: [
           { name: 'Все поддерживаемые', extensions: ['json', 'yaml', 'yml', 'txt', 'conf', 'list'] },
@@ -186,10 +210,10 @@ async function bootstrapApp(): Promise<void> {
   currentSettings = controller.store.dataRef.settings;
 
   // ---- IPC ----
-  ipcMain.handle('detent:bootstrap', () => controller!.getBootstrap());
-  ipcMain.handle('detent:command', async (_e, cmd: RendererCommand) => {
+  ipcMain.handle('dizo:bootstrap', () => controller!.getBootstrap());
+  ipcMain.handle('dizo:command', async (_e, cmd: RendererCommand) => {
     // E2E-only hook: lets the automated suite exercise the real tray "Quit" path.
-    if (process.env.DETENT_E2E === '1' && (cmd as { type?: string } | null)?.type === 'appQuit') {
+    if (process.env.DIZO_E2E === '1' && (cmd as { type?: string } | null)?.type === 'appQuit') {
       isQuitting = true;
       setTimeout(() => app.quit(), 30);
       return { ok: true };
@@ -207,7 +231,7 @@ async function bootstrapApp(): Promise<void> {
         }
         const opts = {
           type: 'info' as const,
-          title: 'Detent',
+          title: 'Dizo',
           message: tl('Для режима TUN нужны права администратора', 'Administrator rights are required for TUN mode'),
         };
         if (win && !win.isDestroyed()) void dialog.showMessageBox(win, opts);
@@ -222,19 +246,19 @@ async function bootstrapApp(): Promise<void> {
     if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
   };
   controller.on('snapshot', (s: TunnelSnapshot) => {
-    send('detent:snapshot', s);
+    send('dizo:snapshot', s);
     updateTrayIcon(iconsDir);
   });
   controller.on('ping', (p) => {
-    send('detent:ping', p);
+    send('dizo:ping', p);
   });
-  controller.on('traffic', (t) => send('detent:traffic', t));
+  controller.on('traffic', (t) => send('dizo:traffic', t));
   controller.on('data', (d: { settings: AppSettings }) => {
     currentSettings = d.settings;
-    send('detent:data', d);
+    send('dizo:data', d);
     updateTrayIcon(iconsDir);
   });
-  controller.on('progress', (p) => send('detent:progress', p));
+  controller.on('progress', (p) => send('dizo:progress', p));
   controller.on('windowTheme', (theme: 'dark' | 'light') => applyWindowTheme(theme));
 
   // ---- window ----
@@ -266,11 +290,11 @@ async function bootstrapApp(): Promise<void> {
     if (!tray || !controller) return;
     const s = controller.engine.getSnapshot();
     if (!trayTipTimer) return;
-    let tip = 'Detent';
+    let tip = 'Dizo';
     if (s.phase === 'connected' || s.phase === 'degraded' || s.phase === 'switching') {
-      tip = `Detent · ${phaseLabelRu(s)} · ${fmtTimer(sessionElapsed(s))}`;
+      tip = `Dizo · ${phaseLabelRu(s)} · ${fmtTimer(sessionElapsed(s))}`;
     } else if (s.phase !== 'disconnected') {
-      tip = `Detent · ${phaseLabelRu(s)}`;
+      tip = `Dizo · ${phaseLabelRu(s)}`;
     }
     try {
       if (tip !== trayTipLast) {
@@ -371,7 +395,7 @@ function createWindow(iconsDir: string): void {
     minHeight: 620,
     show: false,
     backgroundColor: '#000000',
-    title: 'Detent',
+    title: 'Dizo',
     ...(isMac ? {} : { icon: path.join(iconsDir, 'icon.ico') }),
     ...(isMac
       ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 10 } }
@@ -415,9 +439,9 @@ function createWindow(iconsDir: string): void {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('app://detent/')) e.preventDefault();
+    if (!url.startsWith('app://dizo/')) e.preventDefault();
   });
-  void win.loadURL('app://detent/index.html');
+  void win.loadURL('app://dizo/index.html');
   win.on('closed', () => {
     win = null;
   });
@@ -474,8 +498,8 @@ function createTray(iconsDir: string): void {
     const img = loadTrayImage(iconPath);
     tray = new Tray(img.isEmpty() ? loadTrayImage(trayIconAsset(iconsDir, 'tray-light.ico')) : img);
     trayIconKey = img.isEmpty() ? '' : iconPath;
-    tray.setToolTip('Detent');
-    trayTipLast = 'Detent';
+    tray.setToolTip('Dizo');
+    trayTipLast = 'Dizo';
     tray.on('click', () => {
       if (win && win.isVisible() && !win.isMinimized()) win.hide();
       else showWindow();
@@ -512,7 +536,7 @@ function buildTrayMenu(s: TunnelSnapshot): Menu {
     .slice(0, 3);
 
   const template: Electron.MenuItemConstructorOptions[] = [
-    { label: `Detent — ${statusLabel}`, enabled: false },
+    { label: `Dizo — ${statusLabel}`, enabled: false },
     { type: 'separator' },
     {
       label: active ? tl('Отключить', 'Disconnect') : tl('Подключить', 'Connect'),
@@ -536,7 +560,7 @@ function buildTrayMenu(s: TunnelSnapshot): Menu {
         ] satisfies Electron.MenuItemConstructorOptions[])
       : []),
     { type: 'separator' },
-    { label: tl('Открыть Detent', 'Open Detent'), click: () => showWindow() },
+    { label: tl('Открыть Dizo', 'Open Dizo'), click: () => showWindow() },
     {
       label: tl('Выход', 'Quit'),
       click: () => {

@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const RULE_GROUP = 'Detent Kill Switch';
+const RULE_GROUP = 'Dizo Kill Switch';
 
 export interface KillSwitchMarker {
   active: true;
@@ -113,11 +113,11 @@ export function applyKillSwitch(dataDir: string, coreExePath: string): { ok: boo
   const script =
     `$ErrorActionPreference='Stop'; ` +
     `Get-NetFirewallRule -Group ${psQuote(RULE_GROUP)} -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue; ` +
-    `New-NetFirewallRule -DisplayName 'Detent KS Core' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -Program ${psQuote(coreExePath)} -Profile Any | Out-Null; ` +
-    `New-NetFirewallRule -DisplayName 'Detent KS Tun' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -InterfaceAlias 'detent-tun' -Profile Any | Out-Null; ` +
-    `New-NetFirewallRule -DisplayName 'Detent KS LAN' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -RemoteAddress '10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16','127.0.0.0/8' -Profile Any | Out-Null; ` +
-    `New-NetFirewallRule -DisplayName 'Detent KS LAN6' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -RemoteAddress 'fc00::/7','fe80::/10','::1/128' -Profile Any | Out-Null; ` +
-    `New-NetFirewallRule -DisplayName 'Detent KS DHCP' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -Protocol UDP -LocalPort 68 -RemotePort 67 -Profile Any | Out-Null; ` +
+    `New-NetFirewallRule -DisplayName 'Dizo KS Core' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -Program ${psQuote(coreExePath)} -Profile Any | Out-Null; ` +
+    `New-NetFirewallRule -DisplayName 'Dizo KS Tun' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -InterfaceAlias 'dizo-tun' -Profile Any | Out-Null; ` +
+    `New-NetFirewallRule -DisplayName 'Dizo KS LAN' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -RemoteAddress '10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16','127.0.0.0/8' -Profile Any | Out-Null; ` +
+    `New-NetFirewallRule -DisplayName 'Dizo KS LAN6' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -RemoteAddress 'fc00::/7','fe80::/10','::1/128' -Profile Any | Out-Null; ` +
+    `New-NetFirewallRule -DisplayName 'Dizo KS DHCP' -Group ${psQuote(RULE_GROUP)} -Direction Outbound -Action Allow -Protocol UDP -LocalPort 68 -RemotePort 67 -Profile Any | Out-Null; ` +
     `Set-NetFirewallProfile -Profile Domain,Private,Public -DefaultOutboundAction Block`;
   const r = runPs(script, 25000);
   if (!r.ok) {

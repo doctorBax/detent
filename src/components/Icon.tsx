@@ -214,11 +214,11 @@ export function Icon({ name, size = 22, stroke = 1.7, className, style, filled }
 }
 
 /**
- * The Detent logo: the app icon orb in miniature. The base takes `currentColor`
+ * The Dizo logo: the app icon orb in miniature. The base takes `currentColor`
  * (`--live`, i.e. the selected accent palette); shading/sheen are neutral overlays,
  * so the mark recolours with the accent just like the connection controls.
  */
-export function DetentMark({ size = 16, className, style }: { size?: number; className?: string; style?: CSSProperties }) {
+export function DizoMark({ size = 16, className, style }: { size?: number; className?: string; style?: CSSProperties }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const shade = `orb-shade-${uid}`;
   const sheen = `orb-sheen-${uid}`;

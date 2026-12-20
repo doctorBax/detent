@@ -1,4 +1,4 @@
-package com.detent.app;
+package com.dizo.app;
 
 import android.app.PendingIntent;
 import android.content.ComponentName;
@@ -9,10 +9,10 @@ import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
 /** Quick Settings tile: shows VPN state and toggles the connection through the main activity. */
-public class DetentTileService extends TileService {
+public class DizoTileService extends TileService {
     static void requestUpdate(Context ctx) {
         try {
-            TileService.requestListeningState(ctx, new ComponentName(ctx, DetentTileService.class));
+            TileService.requestListeningState(ctx, new ComponentName(ctx, DizoTileService.class));
         } catch (Throwable ignored) {
             /* tile not available on this device/ROM */
         }
@@ -21,9 +21,9 @@ public class DetentTileService extends TileService {
     private void refresh() {
         Tile t = getQsTile();
         if (t == null) return;
-        boolean active = DetentVpnService.isRunning();
+        boolean active = DizoVpnService.isRunning();
         t.setState(active ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
-        t.setLabel("Detent");
+        t.setLabel("Dizo");
         if (Build.VERSION.SDK_INT >= 29) {
             t.setSubtitle(active ? "Подключено" : "Отключено");
         }

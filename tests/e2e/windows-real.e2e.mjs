@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Real end-to-end test for Detent on Windows.
+ * Real end-to-end test for Dizo on Windows.
  *
  * What is REAL here:
  *  - the Electron app (built renderer + preload + main bundle),
@@ -45,8 +45,8 @@ const USER_DATA = path.join(RUN_TMP, 'ud');
 const BIN_DIR = path.join(ROOT, 'resources', 'bin');
 const SING_BOX = path.join(BIN_DIR, 'sing-box.exe');
 const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
-// Optional: run the same scenario against the installed/packaged Detent.exe (DETENT_E2E_EXE=...).
-const PACKAGED_EXE = process.env.DETENT_E2E_EXE || null;
+// Optional: run the same scenario against the installed/packaged Dizo.exe (DIZO_E2E_EXE=...).
+const PACKAGED_EXE = process.env.DIZO_E2E_EXE || null;
 const CDP_PORT = 9355;
 const SYS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 const REG_EXE = path.join(SYS, 'reg.exe');
@@ -55,7 +55,7 @@ const BIG_URL = 'https://cdn.jsdelivr.net/npm/vue@3.4.0/dist/vue.global.js';
 const NAME_A = 'Тест-Альфа';
 const NAME_B = 'Тест-Бета';
 const SUB_TITLE = 'E2E Подписка';
-const PASSWORD = 'detent-e2e-pass';
+const PASSWORD = 'dizo-e2e-pass';
 const GREEN_DARK = 'rgb(48, 209, 88)';
 
 fs.rmSync(RUN_TMP, { recursive: true, force: true });
@@ -269,13 +269,13 @@ function launchApp() {
   appProc = PACKAGED_EXE
     ? spawn(PACKAGED_EXE, args, {
         cwd: path.dirname(PACKAGED_EXE),
-        env: { ...process.env, DETENT_E2E: '1' },
+        env: { ...process.env, DIZO_E2E: '1' },
         stdio: ['ignore', out, out],
         windowsHide: false,
       })
     : spawn(ELECTRON, ['.', ...args], {
         cwd: ROOT,
-        env: { ...process.env, DETENT_E2E: '1' },
+        env: { ...process.env, DIZO_E2E: '1' },
         stdio: ['ignore', out, out],
         windowsHide: false,
       });
@@ -301,10 +301,10 @@ async function attachCdp(timeoutMs = 30000) {
     try {
       const r = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`);
       const list = await r.json();
-      if (list.some((x) => x.type === 'page' && String(x.url).startsWith('app://detent'))) {
+      if (list.some((x) => x.type === 'page' && String(x.url).startsWith('app://dizo'))) {
         const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
         const ctx = browser.contexts()[0];
-        const page = ctx.pages().find((p) => p.url().startsWith('app://detent'));
+        const page = ctx.pages().find((p) => p.url().startsWith('app://dizo'));
         if (page) return { browser, page };
       }
     } catch (e) {
@@ -324,8 +324,8 @@ function instrument(page) {
     if (m.type() === 'error') pageErrors.push(`console.error: ${m.text()}`);
   });
 }
-const cmd = (page, type, rest = {}) => page.evaluate(([t, r]) => window.detent.command({ type: t, ...r }), [type, rest]);
-const boot = (page) => page.evaluate(() => window.detent.bootstrap());
+const cmd = (page, type, rest = {}) => page.evaluate(([t, r]) => window.dizo.command({ type: t, ...r }), [type, rest]);
+const boot = (page) => page.evaluate(() => window.dizo.bootstrap());
 
 function snapInfo(s) {
   if (!s) return 'null';
@@ -373,7 +373,7 @@ async function installSnapshotRecorder(page) {
     if (window.__snapsInstalled) return;
     window.__snapsInstalled = true;
     window.__snaps = [];
-    window.detent.onSnapshot((s) => {
+    window.dizo.onSnapshot((s) => {
       window.__snaps.push({
         seq: s.seq,
         phase: s.phase,
@@ -421,7 +421,7 @@ const ORIGINAL_STATE = proxyState();
 let ids = {};
 
 async function main() {
-  console.log('Detent real e2e');
+  console.log('Dizo real e2e');
   console.log('original system proxy:', JSON.stringify(ORIGINAL_STATE));
   console.log('tmp:', RUN_TMP);
   console.log('out:', OUT);
@@ -459,7 +459,7 @@ async function main() {
     assert(info.tunnel.phase === 'disconnected', `phase disconnected, got ${info.tunnel.phase}`);
     assert(info.appInfo.coreVersion === null || typeof info.appInfo.coreVersion === 'string', 'appInfo ok');
     assert(await page.evaluate(() => document.documentElement.classList.contains('is-electron')), 'is-electron class present (real bridge, not mock)');
-    assert(await page.evaluate(() => typeof window.detent === 'object'), 'window.detent bridge present');
+    assert(await page.evaluate(() => typeof window.dizo === 'object'), 'window.dizo bridge present');
     await shot(page, '01-empty');
   });
 
@@ -490,7 +490,7 @@ async function main() {
     // Request headers recorded by the subscription server.
     const req = sub.state.requests.find((r) => r.path === '/sub');
     assert(!!req, 'subscription server received the request');
-    assert(String(req.headers['user-agent'] || '').startsWith('Detent/'), `UA preset detent, got ${req.headers['user-agent']}`);
+    assert(String(req.headers['user-agent'] || '').startsWith('Dizo/'), `UA preset dizo, got ${req.headers['user-agent']}`);
     assert(typeof req.headers['x-hwid'] === 'string' && req.headers['x-hwid'].length === 16, `HWID header sent by default, got ${req.headers['x-hwid']}`);
     log(`   ids A=${ids.a} B=${ids.b} ua="${req.headers['user-agent']}"`);
     // After a successful add from the empty Home the app lands on the Servers screen.
