@@ -541,6 +541,10 @@ export class AppController extends EventEmitter implements EngineHost {
       (Object.keys(next.rulesConfig) as (keyof AppSettings['rulesConfig'])[]).some(
         (k) => next.rulesConfig[k] !== prev.rulesConfig[k],
       );
+    const customChanged =
+      JSON.stringify(next.customRules) !== JSON.stringify(prev.customRules) &&
+      (next.routingMode === 'smart' || next.routingMode === 'rules') &&
+      (prev.routingMode === 'smart' || prev.routingMode === 'rules');
     const appsChanged = JSON.stringify(next.appRules) !== JSON.stringify(prev.appRules);
     const killChanged = next.killSwitch !== prev.killSwitch && next.connectionMode === 'tun';
     if (modeChanged && next.connectionMode === 'tun' && !this.opts.isElevated()) {
@@ -566,7 +570,7 @@ export class AppController extends EventEmitter implements EngineHost {
     }
     this.engine.onSettingsChanged();
     this.broadcastDataNow();
-    if (modeChanged || routingChanged || rulesChanged || appsChanged || killChanged) {
+    if (modeChanged || routingChanged || rulesChanged || customChanged || appsChanged || killChanged) {
       // Reconnect from any active phase so the new inbound (mixed ↔ tun) / routing rules take effect.
       if (this.engine.isActive()) {
         this.core.logApp(
@@ -577,7 +581,9 @@ export class AppController extends EventEmitter implements EngineHost {
               ? `routing → ${next.routingMode}, reconnecting`
               : rulesChanged
                 ? `rules → ${JSON.stringify(next.rulesConfig)}, reconnecting`
-                : killChanged
+                : customChanged
+                  ? `custom rules → ${next.customRules.length} rule(s), reconnecting`
+                  : killChanged
                   ? `kill switch → ${next.killSwitch ? 'on' : 'off'}, reconnecting`
                   : `app rules → ${next.appRules.length} rule(s), reconnecting`,
         );

@@ -3,7 +3,7 @@
 // sing-box 1.14.9 outbound schema validated in research/singbox/tests/c-outbounds.json.
 import crypto from 'node:crypto';
 import YAML from 'yaml';
-import type { ProtocolType, RouteTarget, ServerGroup, SubRouteRule } from '../../shared/types';
+import { cleanMatcherValue, type ProtocolType, type RouteTarget, type ServerGroup, type SubRouteRule } from '../../shared/types';
 
 export interface ParsedProfile {
   name: string;
@@ -1036,7 +1036,8 @@ function parseXrayConfig(cfg: Record<string, unknown>): ParseResult {
     groupAdded = true;
     break;
   }
-  if (groupAdded) return { profiles, errors, routing: null };
+  const xrayRouting = parseXrayRouting(cfg);
+  if (groupAdded) return { profiles, errors, routing: xrayRouting };
 
   const referenced: string[] = [];
   for (const raw of Array.isArray(routing.rules) ? routing.rules : []) {
@@ -1057,13 +1058,122 @@ function parseXrayConfig(cfg: Record<string, unknown>): ParseResult {
     else errors.push('xray: unsupported outbound');
   });
   if (!profiles.length && !errors.length) errors.push('xray: no proxy outbounds');
-  return { profiles, errors, routing: null };
+  return { profiles, errors, routing: xrayRouting };
+}
+
+/** Map an Xray routing rule target (outboundTag / balancerTag) to a portable target. */
+function xrayTarget(rule: Record<string, unknown>, byTag: Map<string, Record<string, unknown>>): RouteTarget | null {
+  if (strOf(rule.balancerTag)) return 'proxy';
+  const tag = strOf(rule.outboundTag);
+  if (!tag) return null;
+  const ob = byTag.get(tag);
+  const proto = strOf(ob?.protocol).toLowerCase();
+  const lower = tag.toLowerCase();
+  if (proto === 'freedom' || proto === 'direct' || lower === 'direct' || lower === 'direct-out' || lower.includes('direct')) return 'direct';
+  if (proto === 'blackhole' || proto === 'block' || proto === 'dns' || lower === 'block' || lower.includes('block') || lower.includes('blackhole')) return 'block';
+  return 'proxy';
+}
+
+/**
+ * Convert Xray/Happ `routing.rules` into portable subscription rules:
+ * domain/full/keyword, geosite:, ip/geoip:, port, process → direct/proxy/block.
+ * Rules restricted by unsupported keys (source, user, inboundTag) are skipped rather than widened.
+ */
+export function parseXrayRouting(cfg: Record<string, unknown>): SubRouteRule[] | null {
+  const routing = asRecord(cfg.routing);
+  const rules = Array.isArray(routing.rules) ? routing.rules : [];
+  if (!rules.length) return null;
+  const byTag = new Map<string, Record<string, unknown>>();
+  for (const raw of Array.isArray(cfg.outbounds) ? cfg.outbounds : []) {
+    const o = asRecord(raw);
+    const tag = strOf(o.tag);
+    if (tag && !byTag.has(tag)) byTag.set(tag, o);
+  }
+  const out: SubRouteRule[] = [];
+  const push = (kind: SubRouteRule['kind'], rawValue: unknown, target: RouteTarget) => {
+    if (out.length >= 500) return;
+    if (kind === 'final') {
+      out.push({ kind, value: '', target });
+      return;
+    }
+    const value = cleanMatcherValue(kind, rawValue);
+    if (!value) return;
+    out.push({ kind, value, target });
+  };
+  for (const raw of rules) {
+    if (out.length >= 500) break;
+    const rule = asRecord(raw);
+    if (rule.source !== undefined || rule.user !== undefined || rule.inboundTag !== undefined) continue;
+    const target = xrayTarget(rule, byTag);
+    if (!target) continue;
+    let matched = false;
+    const domains = Array.isArray(rule.domain) ? rule.domain : [];
+    for (const rawDomain of domains) {
+      if (typeof rawDomain !== 'string') continue;
+      const d = rawDomain.trim();
+      let kind: SubRouteRule['kind'] = 'domain-keyword';
+      let value = d;
+      if (/^(ext:)?geosite(\.dat)?:/i.test(d)) {
+        kind = 'geosite';
+        value = d.replace(/^(ext:)?geosite(\.dat)?:/i, '').trim();
+      } else if (d.toLowerCase().startsWith('full:')) {
+        kind = 'domain';
+        value = d.slice(5);
+      } else if (d.toLowerCase().startsWith('domain:')) {
+        kind = 'domain-suffix';
+        value = d.slice(7);
+      } else if (d.toLowerCase().startsWith('keyword:')) {
+        kind = 'domain-keyword';
+        value = d.slice(8);
+      } else if (d.toLowerCase().startsWith('regexp:')) {
+        continue;
+      }
+      push(kind, value, target);
+      matched = true;
+    }
+    const ips = Array.isArray(rule.ip) ? rule.ip : [];
+    for (const rawIp of ips) {
+      if (typeof rawIp !== 'string') continue;
+      const v = rawIp.trim();
+      if (/^(ext:)?geoip(\.dat)?:/i.test(v)) {
+        const code = v.replace(/^(ext:)?geoip(\.dat)?:/i, '').trim();
+        if (!/^(lan|private)$/i.test(code)) push('geoip', code, target);
+      } else {
+        push('ip-cidr', v, target);
+      }
+      matched = true;
+    }
+    const ports = typeof rule.port === 'string' ? rule.port.split(',') : typeof rule.port === 'number' ? [String(rule.port)] : [];
+    for (const p of ports) {
+      const t = p.trim();
+      if (!t) continue;
+      if (t.includes('-')) push('port', t.replace('-', '-'), target);
+      else push('port', t, target);
+      matched = true;
+    }
+    const procs = Array.isArray(rule.process) ? rule.process : typeof rule.process === 'string' ? [rule.process] : [];
+    for (const p of procs) {
+      if (typeof p !== 'string') continue;
+      const base = p.trim().split(/[\\/]/).pop() ?? '';
+      if (base) {
+        push('process-name', base, target);
+        matched = true;
+      }
+    }
+    if (!matched) {
+      // A catch-all rule (e.g. {"outboundTag":"direct"}) becomes the subscription's final target.
+      const hasUnsupportedMatcher = ['protocol', 'network', 'attrs'].some((k) => rule[k] !== undefined && String(rule[k]).trim() !== '');
+      if (!hasUnsupportedMatcher) out.push({ kind: 'final', value: '', target });
+    }
+  }
+  return out.length ? out : null;
 }
 
 function parseSingBoxJson(j: unknown): ParseResult {
   const profiles: ParsedProfile[] = [];
   const errors: string[] = [];
   if (Array.isArray(j)) {
+    let routing: SubRouteRule[] | null = null;
     for (const item of j) {
       if (typeof item === 'string') {
         // One malformed link must not discard the valid ones next to it.
@@ -1085,9 +1195,10 @@ function parseSingBoxJson(j: unknown): ParseResult {
         const r = parseXrayConfig(item);
         profiles.push(...r.profiles);
         errors.push(...r.errors);
+        if (!routing && r.routing && r.routing.length) routing = r.routing;
       }
     }
-    return { profiles, errors };
+    return { profiles, errors, routing };
   }
   if (looksLikeOutbound(j)) {
     const p = profileFromOutbound(j);
@@ -1159,7 +1270,9 @@ export function parseClashRules(lines: unknown): SubRouteRule[] | null {
       type === 'IP-CIDR' ||
       type === 'IP-CIDR6' ||
       type === 'GEOIP' ||
-      type === 'PROCESS-NAME'
+      type === 'GEOSITE' ||
+      type === 'PROCESS-NAME' ||
+      type === 'PROCESS-PATH'
     ) {
       value = cleanRuleValue(parts[1] ?? '');
       targetRaw = parts[2] ?? '';
@@ -1167,22 +1280,27 @@ export function parseClashRules(lines: unknown): SubRouteRule[] | null {
       else if (type === 'DOMAIN-SUFFIX') kind = 'domain-suffix';
       else if (type === 'DOMAIN-KEYWORD') kind = 'domain-keyword';
       else if (type === 'GEOIP') kind = 'geoip';
-      else if (type === 'PROCESS-NAME') kind = 'process-name';
+      else if (type === 'GEOSITE') kind = 'geosite';
+      else if (type === 'PROCESS-NAME' || type === 'PROCESS-PATH') kind = 'process-name';
       else kind = 'ip-cidr';
       if (!value) continue;
+      if (kind === 'process-name') value = value.split(/[\\/]/).pop() ?? '';
       if (kind === 'domain' || kind === 'domain-suffix' || kind === 'domain-keyword') value = value.toLowerCase();
       if (kind === 'ip-cidr' && !/^[0-9a-fA-F:.]+\/\d{1,3}$/.test(value)) continue;
       if (kind === 'geoip') {
         if (/^(LAN|PRIVATE)$/i.test(value)) continue; // already handled by the built-in private rules
         value = value.toUpperCase();
       }
-      if (value.length > 200) continue;
+      if (kind === 'geosite') value = value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (!value || value.length > 200) continue;
     } else {
       continue;
     }
     const target = clashTarget(targetRaw);
     if (!target) continue;
-    out.push({ kind, value: kind === 'final' ? '' : value, target });
+    const cleaned = kind === 'final' ? '' : cleanMatcherValue(kind, value);
+    if (kind !== 'final' && !cleaned) continue;
+    out.push({ kind, value: cleaned, target });
     if (out.length >= 500) break;
   }
   return out.length ? out : null;

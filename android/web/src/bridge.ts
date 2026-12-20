@@ -12,6 +12,7 @@ import {
   DEFAULT_SETTINGS,
   normalizeAccent,
   normalizeAppRules,
+  normalizeCustomRules,
   normalizeRuleToggles,
   normalizeSubRouteRules,
   type AddSubscriptionInput,
@@ -148,6 +149,7 @@ function sanitizeSettings(input: (Partial<AppSettings> & { selectedId?: unknown 
   if (!['system', 'ru', 'en'].includes(s.language)) s.language = 'system';
   if (!['smart', 'all', 'rules', 'subscription'].includes(s.routingMode)) s.routingMode = 'smart';
   s.rulesConfig = normalizeRuleToggles(src.rulesConfig);
+  s.customRules = normalizeCustomRules(src.customRules);
   s.appRules = normalizeAppRules(src.appRules);
   s.killSwitch = !!src.killSwitch;
   s.autoReconnect = src.autoReconnect !== false;
@@ -562,7 +564,7 @@ export function createAndroidBridge(): DizoBridge {
         ? pickSubscriptionRules(selectedServer()?.id ?? settings.lastServerId ?? null, servers, subscriptions)
         : null;
     // Keep disabled rules in the list in "rules" mode so the UI can show their switches.
-    const plan = routePlan(mode, settings.rulesConfig, { includeDisabled: true, subscriptionRules: subRules });
+    const plan = routePlan(mode, settings.rulesConfig, { includeDisabled: true, subscriptionRules: subRules, customRules: settings.customRules });
     return {
       mode,
       modeLabel: ROUTING_LABELS[mode] ?? mode,
@@ -643,7 +645,7 @@ export function createAndroidBridge(): DizoBridge {
     const visible = visibleServers();
     const built = buildConfig({
       servers: visible,
-      settings: { routingMode: settings.routingMode, connectionMode: 'tun', rulesConfig: settings.rulesConfig },
+      settings: { routingMode: settings.routingMode, connectionMode: 'tun', rulesConfig: settings.rulesConfig, customRules: settings.customRules },
       subscriptions,
       mode: 'tunnel',
       proxyPort: 0,

@@ -87,7 +87,7 @@ const MOCK_INIT = `
     httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false, serverNames: [],
     connections: ${JSON.stringify(INIT_CONNS)}, downloadTotal: 1073741824, uploadTotal: 52428800,
     themes: [], openUrls: [], exited: false,
-    info: { version: '0.1.15', coreVersion: '1.14.9', filesDir: '/data/user/0/com.dizo.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
+    info: { version: '0.1.16', coreVersion: '1.14.9', filesDir: '/data/user/0/com.dizo.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
   };
   window.__test = test;
   window.__dizoTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120, networkCooldownMs: 700, waitingRetryMs: 600 };
@@ -222,7 +222,7 @@ try {
   await step('3. subscription headers/HWID, rows, quota, probe keep-alive config/targets', async () => {
     const call = await page.evaluate(() => window.__test.httpCalls.find((c) => c.kind === 'sub'));
     assert(call.url === 'https://sub.example/sub', `normalized url: ${call.url}`);
-    assert(/^Happ\/4\.11\.2\/Windows\/Dizo\/0\.1\.15\//.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
+    assert(/^Happ\/4\.11\.2\/Windows\/Dizo\/0\.1\.16\//.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
     assert(typeof call.headers['x-hwid'] === 'string' && call.headers['x-hwid'].length === 16, 'hwid header sent');
     assert((await txt('.sub-head__name')) === 'Моя подписка', 'title from profile-title base64');
     const meta = await txt('.sub-head__usage-text');
@@ -524,7 +524,7 @@ try {
     assert((await txt('.push__title')) === 'Активные правила', 'rules screen');
     assert((await page.locator('.rule-row:not(.rule-row--plain)').count()) === 6, 'six routing rules (smart)');
     const ruleTitles = (await page.locator('.rule-row:not(.rule-row--plain) .rule-row__title').allInnerTexts()).map((x) => x.trim());
-    assert(ruleTitles.join('|') === 'Локальные сети|Локальные имена|Российские домены|Российские IP|Реклама и трекеры|Всё остальное', 'rule titles: ' + ruleTitles.join('|'));
+    assert(ruleTitles.join('|') === 'Локальные сети|Локальные имена|Реклама и трекеры|Российские домены|Российские IP|Всё остальное', 'rule titles: ' + ruleTitles.join('|'));
     assert(!(await page.locator('.rules-wrap').innerText()).toLowerCase().includes('приложения'), 'per-app rules section hidden on Android');
     // routing mode is switchable from the mode card: smart → all traffic → smart (via Settings row)
     assert((await page.locator('.rules-mode__value').innerText()).trim() === 'Умный', 'current routing mode is smart');
@@ -560,7 +560,7 @@ try {
     await waitFor(async () => (await page.locator('.rules-mode__value').innerText()).trim() === 'По правилам', 'mode label → По правилам');
     await waitFor(async () => (await page.locator('.rule-row:not(.rule-row--plain)').count()) === 6, 'six routing rules (rules mode)');
     assert((await page.locator('.rule-row .switch').count()) === 3, 'three rule switches');
-    assert((await page.locator('.rules-hint').count()) === 1, 'rules toggle hint shown');
+    assert((await page.locator('.rules-hint').count()) === 2, 'custom rules hint and rules toggle hint shown');
     assert((await page.locator('.rule-row .switch[aria-checked="true"]').count()) === 3, 'all rule switches on by default');
     await page.locator('.rule-row').filter({ hasText: 'Реклама и трекеры' }).locator('.switch').click();
     await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.rulesConfig))?.ads === false, 'rulesConfig.ads persisted false');

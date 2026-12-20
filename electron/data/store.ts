@@ -6,6 +6,7 @@ import {
   MAX_UPDATE_INTERVAL_MIN,
   normalizeAccent,
   normalizeAppRules,
+  normalizeCustomRules,
   normalizeRuleToggles,
   normalizeSubRouteRules,
   type AppSettings,
@@ -46,6 +47,7 @@ export function sanitizeSettings(input: Partial<AppSettings> | undefined | null)
   if (!['system-proxy', 'tun'].includes(s.connectionMode)) s.connectionMode = 'system-proxy';
   if (!['smart', 'all', 'rules', 'subscription'].includes(s.routingMode)) s.routingMode = 'smart';
   s.rulesConfig = normalizeRuleToggles(s.rulesConfig);
+  s.customRules = normalizeCustomRules(s.customRules);
   s.appRules = normalizeAppRules(s.appRules);
   s.killSwitch = !!s.killSwitch;
   s.autoReconnect = s.autoReconnect !== false;

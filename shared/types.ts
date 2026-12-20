@@ -50,28 +50,108 @@ export const MAX_UPDATE_INTERVAL_MIN = 336 * 60;
 
 export type RouteTarget = 'direct' | 'proxy' | 'block';
 
-/** Portable routing rule parsed from a subscription (Clash `rules:` or sing-box `route.rules`). */
+/** Portable routing rule parsed from a subscription (Clash `rules:` / Xray / sing-box `route.rules`). */
 export interface SubRouteRule {
-  kind: 'domain' | 'domain-suffix' | 'domain-keyword' | 'ip-cidr' | 'geoip' | 'process-name' | 'final';
+  kind: 'domain' | 'domain-suffix' | 'domain-keyword' | 'ip-cidr' | 'port' | 'geoip' | 'geosite' | 'process-name' | 'final';
   value: string;
   target: RouteTarget;
 }
 
+const SUB_RULE_KINDS = ['domain', 'domain-suffix', 'domain-keyword', 'ip-cidr', 'port', 'geoip', 'geosite', 'process-name', 'final'];
+
+/** Validate and normalize a rule value for its matcher kind. Returns '' when unusable. */
+export function cleanMatcherValue(kind: string, raw: unknown): string {
+  let value = String(raw ?? '').trim().replace(/^["']|["']$/g, '').trim();
+  if (!value || value.length > 200) return '';
+  if (kind === 'domain' || kind === 'domain-suffix' || kind === 'domain-keyword') {
+    return value.toLowerCase().replace(/^\.+|\.+$/g, '');
+  }
+  if (kind === 'ip-cidr') {
+    // Bare IPs are accepted and compiled as single-host prefixes.
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return `${value}/32`;
+    if (/^[0-9a-fA-F:]+$/.test(value) && value.includes(':')) return `${value}/128`;
+    return /^[0-9a-fA-F:.]+\/\d{1,3}$/.test(value) ? value : '';
+  }
+  if (kind === 'port') {
+    const m = /^(\d{1,5})(?:\s*-\s*(\d{1,5}))?$/.exec(value);
+    if (!m) return '';
+    const a = Number(m[1]);
+    const b = m[2] ? Number(m[2]) : a;
+    if (a < 1 || b > 65535 || a > b) return '';
+    return a === b ? String(a) : `${a}-${b}`;
+  }
+  if (kind === 'geoip') {
+    const code = value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    return code === 'lan' || code === 'private' ? '' : code.toUpperCase();
+  }
+  if (kind === 'geosite') {
+    return value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  }
+  if (kind === 'process-name') return value.slice(0, 120);
+  return value;
+}
+
 export function normalizeSubRouteRules(input: unknown): SubRouteRule[] | null {
   if (!Array.isArray(input)) return null;
-  const kinds = ['domain', 'domain-suffix', 'domain-keyword', 'ip-cidr', 'geoip', 'process-name', 'final'];
   const out: SubRouteRule[] = [];
   for (const raw of input) {
     if (!raw || typeof raw !== 'object') continue;
     const r = raw as Partial<SubRouteRule>;
-    if (typeof r.kind !== 'string' || !kinds.includes(r.kind)) continue;
+    if (typeof r.kind !== 'string' || !SUB_RULE_KINDS.includes(r.kind)) continue;
     if (r.target !== 'direct' && r.target !== 'proxy' && r.target !== 'block') continue;
-    const value = r.kind === 'final' ? '' : String(r.value ?? '').trim();
-    if (r.kind !== 'final' && !value) continue;
-    out.push({ kind: r.kind, value, target: r.target });
+    if (r.kind === 'final') {
+      out.push({ kind: 'final', value: '', target: r.target });
+    } else {
+      const value = cleanMatcherValue(r.kind, r.value);
+      if (!value) continue;
+      out.push({ kind: r.kind, value, target: r.target });
+    }
     if (out.length >= 500) break;
   }
   return out.length ? out : null;
+}
+
+/** User-defined routing rule (Happ/Incy-style custom rules). */
+export type CustomRuleKind = 'domain' | 'domain-suffix' | 'domain-keyword' | 'ip-cidr' | 'port' | 'process-name' | 'geosite' | 'geoip';
+
+export const CUSTOM_RULE_KINDS: CustomRuleKind[] = [
+  'domain-suffix',
+  'domain',
+  'domain-keyword',
+  'ip-cidr',
+  'port',
+  'process-name',
+  'geosite',
+  'geoip',
+];
+
+export interface CustomRouteRule {
+  id: string;
+  kind: CustomRuleKind;
+  value: string;
+  target: RouteTarget;
+  enabled: boolean;
+}
+
+export function normalizeCustomRules(input: unknown): CustomRouteRule[] {
+  if (!Array.isArray(input)) return [];
+  const out: CustomRouteRule[] = [];
+  const seen = new Set<string>();
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') continue;
+    const r = raw as Partial<CustomRouteRule>;
+    if (typeof r.kind !== 'string' || !CUSTOM_RULE_KINDS.includes(r.kind)) continue;
+    if (r.target !== 'direct' && r.target !== 'proxy' && r.target !== 'block') continue;
+    const value = cleanMatcherValue(r.kind, r.value);
+    if (!value) continue;
+    const key = `${r.kind}:${value.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const id = typeof r.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(r.id) ? r.id : `rule${out.length}`;
+    out.push({ id, kind: r.kind, value, target: r.target, enabled: r.enabled !== false });
+    if (out.length >= 200) break;
+  }
+  return out;
 }
 
 export interface Subscription {
@@ -185,6 +265,8 @@ export interface AppSettings {
   routingMode: RoutingMode;
   /** Which optional rules are enabled in the `rules` routing mode (smart/all ignore this). */
   rulesConfig: RuleToggles;
+  /** Custom routing rules applied in smart/rules modes, before the preset rule-sets. */
+  customRules: CustomRouteRule[];
   /** Per-application rules (process name → proxy/direct/block). Desktop only. */
   appRules: AppRule[];
   /** Keep blocking direct traffic when the TUN tunnel drops (kill switch). */
@@ -209,6 +291,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   connectionMode: 'system-proxy',
   routingMode: 'smart',
   rulesConfig: { ...DEFAULT_RULE_TOGGLES },
+  customRules: [],
   appRules: [],
   killSwitch: false,
   autoReconnect: true,
@@ -363,6 +446,8 @@ export interface RuleView {
   detail: string;
   target: string;
   kind: 'rule' | 'final' | 'dns' | 'app';
+  /** Matcher kind for custom/subscription rules, used by the UI to localize the rule type. */
+  ruleKind?: string;
   /** Set on optional rules in `rules` mode; maps the row to a switch in settings.rulesConfig. */
   toggleKey?: RuleToggleKey;
   /** False when the rule is shown but switched off (its traffic falls through to the final rule). */

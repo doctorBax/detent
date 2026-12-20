@@ -95,17 +95,18 @@ const RULES: RulesView = {
   mode: 'smart',
   modeLabel: 'Умный',
   rules: [
-    { id: 'r1', title: 'Локальные сети', detail: '192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12', target: 'direct', kind: 'rule' },
-    { id: 'r2', title: 'Российские домены', detail: 'rule-set: category-ru', target: 'direct', kind: 'rule' },
-    { id: 'r3', title: 'Российские IP', detail: 'rule-set: geoip-ru', target: 'direct', kind: 'rule' },
-    { id: 'r4', title: 'Реклама и трекеры', detail: 'rule-set: ads', target: 'block', kind: 'rule' },
-    { id: 'r5', title: 'Прочее', detail: 'всё, что не совпало с правилами выше', target: 'proxy', kind: 'final' },
+    { id: 'private', title: 'Локальные сети', detail: '192.168.0.0/16 · 10.0.0.0/8 · 172.16.0.0/12 · 127.0.0.0/8', target: 'direct', kind: 'rule' },
+    { id: 'local-domains', title: 'Локальные имена', detail: 'lan · local · localhost · home.arpa', target: 'direct', kind: 'rule' },
+    { id: 'ads', title: 'Реклама и трекеры', detail: 'rule-set: geosite-ads', target: 'block', kind: 'rule' },
+    { id: 'ru-domains', title: 'Российские домены', detail: 'rule-set: geosite-ru', target: 'direct', kind: 'rule' },
+    { id: 'ru-ip', title: 'Российские IP', detail: 'rule-set: geoip-ru', target: 'direct', kind: 'rule' },
+    { id: 'final', title: 'Всё остальное', detail: 'трафик, не совпавший с правилами выше', target: 'proxy', kind: 'final' },
   ],
-  dns: ['local → системный резолвер', 'https://dns.google/dns-query → через туннель'],
+  dns: ['dns-local → системный резолвер: локальные имена и прямые домены', 'dns-remote → https://1.1.1.1/dns-query через туннель: остальные домены'],
   ruleSets: [
-    { tag: 'category-ru', url: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ru.srs' },
-    { tag: 'geoip-ru', url: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geoip-ru.srs' },
-    { tag: 'ads', url: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ads-all.srs' },
+    { tag: 'geosite-ads', url: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ads-all.srs' },
+    { tag: 'geosite-ru', url: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ru.srs' },
+    { tag: 'geoip-ru', url: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-ru.srs' },
   ],
 };
 
@@ -320,7 +321,7 @@ export function createMockBridge(): DizoBridge {
         tunnel: snapshot,
         ping,
         traffic: { ...traffic },
-        appInfo: { version: '0.1.15', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Dizo', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
+        appInfo: { version: '0.1.16', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Dizo', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
         rules: RULES,
       };
     },
@@ -548,7 +549,7 @@ export function createMockBridge(): DizoBridge {
         case 'checkUpdate':
           return {
             ok: true,
-            data: { current: '0.1.15', latest: '0.1.15', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
+            data: { current: '0.1.16', latest: '0.1.16', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
           };
         case 'installUpdate':
           return { ok: true };

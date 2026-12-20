@@ -138,6 +138,7 @@ function layout(lang, page, content, body, bodyClass = '') {
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" href="${asset('favicon.png')}">
 <link rel="apple-touch-icon" href="${asset('icon-256.png')}">
+<link rel="preload" href="${asset('fonts/Onest-Variable.ttf')}" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="${asset('styles.css')}">
 ${themeInit}
 </head>
@@ -159,7 +160,15 @@ ${body}
 <footer class="site-footer">
   <div class="wrap footer-grid">
     <div class="footer-brand">
-      <a class="brand" href="index.html" aria-label="${esc(ui.brandLabel)}">${BRAND_ICON(asset)}<span>dizo</span></a>
+      <div class="brand footer-brand__brand">
+        <button class="brand-orb" type="button" data-orb-toggle data-orb="active" aria-pressed="true" aria-label="${esc(ui.orbOn)}" title="${esc(ui.orbHint)}" data-orb-on="${esc(ui.orbOn)}" data-orb-off="${esc(ui.orbOff)}">
+          <img class="brand-orb__orb brand-orb__orb--idle" src="${asset('orb-sphere-idle.webp')}" width="512" height="512" alt="" draggable="false">
+          <img class="brand-orb__orb brand-orb__orb--active" src="${asset('orb-sphere-active.webp')}" width="512" height="512" alt="" draggable="false">
+          <img class="brand-orb__label brand-orb__label--idle" src="${asset('orb-label-idle.webp')}" width="512" height="512" alt="" draggable="false">
+          <img class="brand-orb__label brand-orb__label--active" src="${asset('orb-label-active.webp')}" width="512" height="512" alt="" draggable="false">
+        </button>
+        <a class="brand-word" href="index.html">dizo</a>
+      </div>
       <p>${esc(c.footer.brandText)}</p>
     </div>
     ${footerCols}
@@ -479,6 +488,9 @@ function copyStatic() {
   mkdirSync(path.join(DIST, 'en'), { recursive: true });
   cpSync(path.join(HERE, 'assets', 'styles.css'), path.join(DIST, 'assets', 'styles.css'));
   cpSync(path.join(HERE, 'assets', 'site.js'), path.join(DIST, 'assets', 'site.js'));
+  for (const f of ['orb-sphere-idle.webp', 'orb-sphere-active.webp', 'orb-label-idle.webp', 'orb-label-active.webp']) {
+    cpSync(path.join(HERE, 'assets', f), path.join(DIST, 'assets', f));
+  }
   cpSync(SHOTS, path.join(DIST, 'assets', 'shots'), { recursive: true });
   const fontDir = path.join(ROOT, 'src', 'assets', 'fonts');
   for (const f of ['Onest-Variable.ttf', 'GolosText-Variable.ttf', 'OFL-Onest.txt', 'OFL-GolosText.txt']) {

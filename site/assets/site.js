@@ -35,4 +35,15 @@
     });
     if (mq.addEventListener) mq.addEventListener('change', function () { updateButton(btn); });
   }
+
+  // Footer orb: same idle/active cross-fade as the About screen's button in the app.
+  var orb = document.querySelector('[data-orb-toggle]');
+  if (orb) {
+    orb.addEventListener('click', function () {
+      var active = orb.getAttribute('data-orb') !== 'active';
+      orb.setAttribute('data-orb', active ? 'active' : 'idle');
+      orb.setAttribute('aria-pressed', active ? 'true' : 'false');
+      orb.setAttribute('aria-label', orb.getAttribute(active ? 'data-orb-on' : 'data-orb-off') || '');
+    });
+  }
 })();

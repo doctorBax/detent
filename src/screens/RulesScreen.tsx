@@ -1,11 +1,22 @@
 import { useState } from 'react';
 import { Icon } from '../components/Icon';
 import { RoutingModeMenu } from '../components/RoutingModeMenu';
-import { Switch } from '../components/ui';
+import { Segmented, Switch } from '../components/ui';
 import { useI18n } from '../i18n';
 import { applyRoutingMode } from '../lib/tunPrompt';
 import { store, useStore } from '../state/store';
-import type { RoutingMode, RuleToggleKey, RuleView } from '@shared/types';
+import {
+  CUSTOM_RULE_KINDS,
+  cleanMatcherValue,
+  normalizeCustomRules,
+  type CustomRouteRule,
+  type RouteTarget,
+  type RoutingMode,
+  type RuleToggleKey,
+  type RuleView,
+} from '@shared/types';
+
+const RULE_TARGETS: RouteTarget[] = ['proxy', 'direct', 'block'];
 
 export function RulesScreen() {
   const { t } = useI18n();
@@ -13,6 +24,9 @@ export function RulesScreen() {
   const settings = useStore((s) => s.settings);
   const appInfo = useStore((s) => s.appInfo);
   const [modeMenu, setModeMenu] = useState<{ x: number; y: number } | null>(null);
+  const [newKind, setNewKind] = useState<CustomRouteRule['kind']>('domain-suffix');
+  const [newValue, setNewValue] = useState('');
+  const [newTarget, setNewTarget] = useState<RouteTarget>('direct');
 
   const onPickMode = (mode: RoutingMode) => {
     applyRoutingMode(mode, settings, appInfo, t);
@@ -22,6 +36,31 @@ export function RulesScreen() {
       type: 'updateSettings',
       patch: { rulesConfig: { ...settings.rulesConfig, [key]: value } },
     });
+  };
+  const saveCustomRules = (list: CustomRouteRule[]) => {
+    void store.command({ type: 'updateSettings', patch: { customRules: normalizeCustomRules(list) } });
+  };
+  const cleanedValue = cleanMatcherValue(newKind, newValue);
+  const addCustomRule = () => {
+    if (!cleanedValue) return;
+    if (settings.customRules.some((r) => r.kind === newKind && r.value.toLowerCase() === cleanedValue.toLowerCase())) {
+      store.toast(t('rules.customExists'));
+      return;
+    }
+    const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    saveCustomRules([{ id, kind: newKind, value: cleanedValue, target: newTarget, enabled: true }, ...settings.customRules]);
+    setNewValue('');
+  };
+  const cycleCustomTarget = (rule: CustomRouteRule) => {
+    const i = RULE_TARGETS.indexOf(rule.target);
+    const target = RULE_TARGETS[(i + 1) % RULE_TARGETS.length];
+    saveCustomRules(settings.customRules.map((r) => (r.id === rule.id ? { ...r, target } : r)));
+  };
+  const updateCustomRule = (id: string, patch: Partial<CustomRouteRule>) => {
+    saveCustomRules(settings.customRules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  };
+  const removeCustomRule = (id: string) => {
+    saveCustomRules(settings.customRules.filter((r) => r.id !== id));
   };
 
   const targetLabel = (target: string) => {
@@ -36,14 +75,15 @@ export function RulesScreen() {
     const s = t(key as never);
     return s && s !== key ? s : fallback;
   };
-  const ruleTitle = (id: string, fallback: string) => loc(`rules.r.${id}.title`, fallback);
+  const ruleTitle = (r: RuleView) =>
+    r.ruleKind ? loc(`rules.kind.${r.ruleKind}`, r.title) : loc(`rules.r.${r.id}.title`, r.title);
   const ruleDetail = (r: RuleView) => {
     if (r.kind === 'app') return t('apps.byProcess');
     if (r.id === 'final') {
       if (r.detail === 'весь трафик через туннель') return t('rules.r.final.detailAll');
       if (r.detail.startsWith('напрямую')) return t('rules.finalDirect');
     }
-    if (r.id.startsWith('sub-')) return r.detail;
+    if (r.id.startsWith('sub-') || r.id.startsWith('custom-')) return r.detail;
     return loc(`rules.r.${r.id}.detail`, r.detail);
   };
   const modeLabel = loc(`rules.mode_${rules.mode}`, rules.modeLabel);
@@ -87,6 +127,97 @@ export function RulesScreen() {
           />
 
           <div className="section-title" style={{ padding: 0, margin: '20px 0 8px' }}>
+            {t('rules.custom')}
+          </div>
+          <div className="rules-hint">{t('rules.customHint')}</div>
+          <div className="card rules-list">
+            <div className="app-add">
+              <div className="field__box field__box--select">
+                <select
+                  aria-label={t('rules.customKindLabel')}
+                  value={newKind}
+                  onChange={(e) => setNewKind(e.target.value as CustomRouteRule['kind'])}
+                >
+                  {CUSTOM_RULE_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {loc(`rules.kind.${k}`, k)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field__box">
+                <input
+                  value={newValue}
+                  placeholder={loc(`rules.ph.${newKind}`, '')}
+                  aria-label={t('rules.customAddLabel')}
+                  onChange={(e) => setNewValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addCustomRule();
+                    }
+                  }}
+                />
+              </div>
+              <Segmented<RouteTarget>
+                value={newTarget}
+                onChange={setNewTarget}
+                options={[
+                  { value: 'proxy', label: t('apps.t.proxy') },
+                  { value: 'direct', label: t('apps.t.direct') },
+                  { value: 'block', label: t('apps.t.block') },
+                ]}
+                ariaLabel={t('rules.customTargetLabel')}
+              />
+              <button
+                type="button"
+                className="btn btn--primary btn--sm btn--block"
+                disabled={!cleanedValue}
+                onClick={addCustomRule}
+              >
+                {t('action.add')}
+              </button>
+            </div>
+            {settings.customRules.length === 0 ? (
+              <div className="stats-empty-line" style={{ padding: '14px 16px' }}>
+                {t('rules.customEmpty')}
+              </div>
+            ) : (
+              settings.customRules.map((rule) => (
+                <div className={`rule-row rule-row--toggle${rule.enabled ? '' : ' rule-row--off'}`} key={rule.id}>
+                  <div className="rule-row__text">
+                    <div className="rule-row__title">{loc(`rules.kind.${rule.kind}`, rule.kind)}</div>
+                    <div className="rule-row__detail ellipsis t-num">{rule.value}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="rule-target rule-target--btn"
+                    data-target={rule.target}
+                    title={t('apps.targetHint')}
+                    onClick={() => cycleCustomTarget(rule)}
+                  >
+                    <Icon name={rule.target === 'direct' ? 'arrow-right' : rule.target === 'block' ? 'close' : 'shield'} size={11} stroke={2.2} />
+                    {targetLabel(rule.target)}
+                  </button>
+                  <Switch
+                    checked={rule.enabled}
+                    onChange={(v) => updateCustomRule(rule.id, { enabled: v })}
+                    label={t('rules.customToggleLabel', { value: rule.value })}
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn app-del"
+                    aria-label={t('rules.customDeleteLabel', { value: rule.value })}
+                    onClick={() => removeCustomRule(rule.id)}
+                  >
+                    <Icon name="trash" size={16} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="section-title" style={{ padding: 0, margin: '20px 0 8px' }}>
             {t('rules.routing')}
           </div>
           {rules.mode === 'rules' && <div className="rules-hint">{t('rules.toggleHint')}</div>}
@@ -104,7 +235,7 @@ export function RulesScreen() {
                   >
                     <span className="rule-row__num t-num">{String(i + 1).padStart(2, '0')}</span>
                     <div className="rule-row__text">
-                      <div className="rule-row__title">{ruleTitle(r.id, r.title)}</div>
+                      <div className="rule-row__title">{ruleTitle(r)}</div>
                       <div className="rule-row__detail ellipsis t-num">{ruleDetail(r)}</div>
                     </div>
                     <span className="rule-target" data-target={r.target} data-final={r.kind === 'final' || undefined}>
@@ -115,7 +246,7 @@ export function RulesScreen() {
                       <Switch
                         checked={r.enabled !== false}
                         onChange={(v) => toggleRule(toggleKey, v)}
-                        label={ruleTitle(r.id, r.title)}
+                        label={ruleTitle(r)}
                       />
                     )}
                   </div>

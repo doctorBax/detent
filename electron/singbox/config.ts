@@ -1,12 +1,20 @@
 // sing-box config builder — validated against v1.14.9 (`sing-box check` / `schema` in research/singbox).
-// One builder feeds both the running core and the "Active rules" screen, so what the UI says is
-// literally what the core is doing.
+// One compiler feeds both the running core and the "Active rules" screen, so what the UI says is
+// literally what the core is doing (same order, same matchers, same targets).
+//
+// Routing pipeline (Happ/Incy-style):
+//   private/local → per-app → custom domain rules → ads → RU domains → resolve → custom IP rules
+//   → RU IPs → final; DNS is split so direct domains resolve locally and proxied ones resolve DoH
+//   through the tunnel.
 import {
   DEFAULT_RULE_TOGGLES,
+  cleanMatcherValue,
   normalizeAppRules,
+  normalizeCustomRules,
   normalizeRuleToggles,
   type AppRule,
   type AppSettings,
+  type CustomRouteRule,
   type RouteTarget,
   type RuleToggleKey,
   type RuleToggles,
@@ -21,10 +29,15 @@ import {
 export const PROXY_TAG = 'proxy';
 export const DIRECT_TAG = 'direct';
 
+const RULE_SET_BASE = {
+  geosite: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/',
+  geoip: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/',
+} as const;
+
 export const RULE_SET_URLS = {
-  ruDomains: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ru.srs',
-  ruIp: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-ru.srs',
-  ads: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ads-all.srs',
+  ruDomains: `${RULE_SET_BASE.geosite}geosite-category-ru.srs`,
+  ruIp: `${RULE_SET_BASE.geoip}geoip-ru.srs`,
+  ads: `${RULE_SET_BASE.geosite}geosite-category-ads-all.srs`,
 } as const;
 
 export const PROBE_URL_PRIMARY = 'https://www.gstatic.com/generate_204';
@@ -40,7 +53,11 @@ export function isEndpointOutbound(o: Record<string, unknown>): boolean {
 
 export interface BuildOptions {
   servers: ServerProfile[];
-  settings: Pick<AppSettings, 'routingMode' | 'connectionMode'> & { rulesConfig?: Partial<RuleToggles> | null; appRules?: AppRule[] | null };
+  settings: Pick<AppSettings, 'routingMode' | 'connectionMode'> & {
+    rulesConfig?: Partial<RuleToggles> | null;
+    appRules?: AppRule[] | null;
+    customRules?: CustomRouteRule[] | null;
+  };
   mode: 'tunnel' | 'probe';
   /** mixed inbound listen port (tunnel + system-proxy mode). */
   proxyPort: number;
@@ -73,6 +90,107 @@ const MODE_LABEL_RU: Record<RoutingMode, string> = {
   subscription: 'Из подписки',
 };
 
+const KIND_TITLES_RU: Record<string, string> = {
+  domain: 'Домен',
+  'domain-suffix': 'Домен и поддомены',
+  'domain-keyword': 'Домен содержит',
+  'ip-cidr': 'IP-адрес или подсеть',
+  port: 'Порт',
+  geoip: 'Страна IP',
+  geosite: 'Категория GeoSite',
+  'process-name': 'Приложение',
+};
+
+const LOCAL_DOMAIN_SUFFIXES = ['local', 'lan', 'localhost', 'home.arpa'];
+
+interface RuleSetDef {
+  tag: string;
+  url: string;
+}
+
+interface Matcher {
+  sb: Record<string, unknown>;
+  requiresRuleSet: boolean;
+  /** True when the matcher targets the destination IP and needs a prior `resolve` action for domains. */
+  needsResolve: boolean;
+}
+
+/** Build a sing-box rule matcher for a portable/custom rule kind. Returns null for unusable input. */
+function buildMatcher(
+  kind: string,
+  rawValue: string,
+  prefix: 'custom' | 'sub',
+  ruleSets: RuleSetDef[],
+  includeRuleSets: boolean,
+): Matcher | null {
+  if (kind === 'final') return null;
+  const value = cleanMatcherValue(kind, rawValue);
+  if (!value) return null;
+  switch (kind) {
+    case 'domain':
+      return { sb: { domain: [value] }, requiresRuleSet: false, needsResolve: false };
+    case 'domain-suffix':
+      return { sb: { domain_suffix: [value] }, requiresRuleSet: false, needsResolve: false };
+    case 'domain-keyword':
+      return { sb: { domain_keyword: [value] }, requiresRuleSet: false, needsResolve: false };
+    case 'ip-cidr':
+      return { sb: { ip_cidr: [value] }, requiresRuleSet: false, needsResolve: true };
+    case 'port': {
+      const dash = value.indexOf('-');
+      if (dash > 0) {
+        return { sb: { port_range: [`${value.slice(0, dash)}:${value.slice(dash + 1)}`] }, requiresRuleSet: false, needsResolve: false };
+      }
+      return { sb: { port: [Number(value)] }, requiresRuleSet: false, needsResolve: false };
+    }
+    case 'process-name':
+      return { sb: { process_name: [value] }, requiresRuleSet: false, needsResolve: false };
+    case 'geoip': {
+      const code = value.toLowerCase();
+      const tag = `${prefix}-geoip-${code}`;
+      if (includeRuleSets && !ruleSets.some((r) => r.tag === tag)) {
+        ruleSets.push({ tag, url: `${RULE_SET_BASE.geoip}geoip-${code}.srs` });
+      }
+      return { sb: { rule_set: [tag] }, requiresRuleSet: true, needsResolve: true };
+    }
+    case 'geosite': {
+      const tag = `${prefix}-geosite-${value}`;
+      if (includeRuleSets && !ruleSets.some((r) => r.tag === tag)) {
+        ruleSets.push({ tag, url: `${RULE_SET_BASE.geosite}geosite-${value}.srs` });
+      }
+      return { sb: { rule_set: [tag] }, requiresRuleSet: true, needsResolve: false };
+    }
+    default:
+      return null;
+  }
+}
+
+function actionRule(matcher: Record<string, unknown>, target: RouteTarget): Record<string, unknown> {
+  return target === 'block'
+    ? { ...matcher, action: 'reject', method: 'default' }
+    : { ...matcher, action: 'route', outbound: target === 'direct' ? DIRECT_TAG : PROXY_TAG };
+}
+
+interface CompileOptions {
+  includeRuleSets?: boolean;
+  includeDisabled?: boolean;
+  appRules?: AppRule[] | null;
+  customRules?: CustomRouteRule[] | null;
+  subscriptionRules?: SubRouteRule[] | null;
+  blockIpv6?: boolean;
+}
+
+interface CompiledRoute {
+  /** Rules for the sing-box config, in execution order. */
+  rules: Record<string, unknown>[];
+  /** Human-readable mirror of the config rules, same order. */
+  views: RuleView[];
+  ruleSets: RuleSetDef[];
+  finalTarget: RouteTarget;
+  resolveNeeded: boolean;
+  /** Domain matchers of direct rules that run before `resolve` — DNS routes these to the local resolver. */
+  dnsDirectMatchers: Record<string, unknown>[];
+}
+
 /** Pick the routing rules of the selected server's subscription (or the first subscription that has any). */
 export function pickSubscriptionRules(
   defaultServerId: string | null,
@@ -89,133 +207,181 @@ export function pickSubscriptionRules(
   return first?.routing ?? null;
 }
 
-const SUB_KIND_TITLES: Record<string, string> = {
-  domain: 'Домен',
-  'domain-suffix': 'Домен и поддомены',
-  'domain-keyword': 'Домен содержит',
-  'ip-cidr': 'IP-адреса',
-  geoip: 'Страна IP',
-  'process-name': 'Приложение',
-};
-
-function translateSubRules(
-  subRules: SubRouteRule[],
-  includeRuleSets: boolean,
-): { rules: Record<string, unknown>[]; ruleSets: { tag: string; url: string }[]; views: RuleView[]; finalTarget: RouteTarget } {
-  const rules: Record<string, unknown>[] = [];
-  const ruleSets: { tag: string; url: string }[] = [];
-  const views: RuleView[] = [];
-  let finalTarget: RouteTarget = 'proxy';
-  subRules.forEach((r, i) => {
-    if (r.kind === 'final') {
-      finalTarget = r.target;
-      return;
-    }
-    const matcher: Record<string, unknown> = {};
-    let requiresRuleSet = false;
-    switch (r.kind) {
-      case 'domain':
-        matcher.domain = [r.value];
-        break;
-      case 'domain-suffix':
-        matcher.domain_suffix = [r.value];
-        break;
-      case 'domain-keyword':
-        matcher.domain_keyword = [r.value];
-        break;
-      case 'ip-cidr':
-        matcher.ip_cidr = [r.value];
-        break;
-      case 'process-name':
-        matcher.process_name = [r.value];
-        break;
-      case 'geoip': {
-        if (!includeRuleSets) return;
-        const code = r.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
-        if (!code) return;
-        const tag = `sub-geoip-${code}`;
-        if (!ruleSets.some((x) => x.tag === tag)) {
-          ruleSets.push({ tag, url: `https://cdn.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-${code}.srs` });
-        }
-        matcher.rule_set = [tag];
-        requiresRuleSet = true;
-        break;
-      }
-      default:
-        return;
-    }
-    rules.push(
-      r.target === 'block'
-        ? { ...matcher, action: 'reject', method: 'default' }
-        : { ...matcher, action: 'route', outbound: r.target === 'direct' ? DIRECT_TAG : PROXY_TAG },
-    );
-    views.push({
-      id: `sub-${i}`,
-      title: SUB_KIND_TITLES[r.kind] ?? r.kind,
-      detail: r.value,
-      target: r.target,
-      kind: 'rule',
-      ...(requiresRuleSet ? { requiresRuleSet: true } : {}),
-    });
-  });
-  return { rules, ruleSets, views, finalTarget };
-}
-
-export function routePlan(
-  mode: RoutingMode,
-  rawToggles?: Partial<RuleToggles> | null,
-  opts: { includeDisabled?: boolean; appRules?: AppRule[] | null; subscriptionRules?: SubRouteRule[] | null } = {},
-): { rules: RuleView[]; ruleSets: { tag: string; url: string }[]; finalDirect: boolean } {
+function compileRoute(mode: RoutingMode, rawToggles: Partial<RuleToggles> | null | undefined, opts: CompileOptions): CompiledRoute {
+  const includeRuleSets = opts.includeRuleSets !== false;
+  const includeDisabled = !!opts.includeDisabled;
   const toggles = normalizeRuleToggles(rawToggles ?? DEFAULT_RULE_TOGGLES);
   // Only "rules" mode exposes per-rule switches; smart is a fixed preset and all/subscription ignore them.
   const configurable = mode === 'rules';
   const active = (key: RuleToggleKey) => !configurable || toggles[key];
-  const showDisabled = configurable && !!opts.includeDisabled;
 
-  const ruleSets: { tag: string; url: string }[] = [];
-  if (mode === 'smart' || mode === 'rules') {
-    if (active('ruDomains')) ruleSets.push({ tag: 'geosite-ru', url: RULE_SET_URLS.ruDomains });
-    if (active('ruIp')) ruleSets.push({ tag: 'geoip-ru', url: RULE_SET_URLS.ruIp });
-    if (active('ads')) ruleSets.push({ tag: 'geosite-ads', url: RULE_SET_URLS.ads });
+  const rules: Record<string, unknown>[] = [];
+  const views: RuleView[] = [];
+  const ruleSets: RuleSetDef[] = [];
+  const dnsDirectMatchers: Record<string, unknown>[] = [];
+  const seenDns = new Set<string>();
+  const addDnsDirect = (matcher: Record<string, unknown>) => {
+    const key = JSON.stringify(matcher);
+    if (seenDns.has(key)) return;
+    seenDns.add(key);
+    dnsDirectMatchers.push(matcher);
+  };
+
+  if (opts.blockIpv6) {
+    // Android's tun advertises IPv6 even when the VPN server has no IPv6 egress. Without this, apps
+    // (and Android Private DNS / cached AAAA) pick IPv6 destinations, the proxy silently drops them
+    // and Chrome reports ERR_CONNECTION_CLOSED / QUIC errors. Rejecting IPv6 before sniff makes the
+    // core answer with TCP RST / ICMPv6 unreachable immediately so clients fall back to IPv4.
+    rules.push({ ip_cidr: ['::/0'], action: 'reject', method: 'default', no_drop: true });
   }
-
-  const rules: RuleView[] = [
+  rules.push(
+    { action: 'sniff', timeout: '300ms' },
+    { protocol: 'dns', action: 'hijack-dns' },
+    { ip_is_private: true, action: 'route', outbound: DIRECT_TAG },
+    { domain_suffix: [...LOCAL_DOMAIN_SUFFIXES], action: 'route', outbound: DIRECT_TAG },
+  );
+  views.push(
     { id: 'private', title: 'Локальные сети', detail: '192.168.0.0/16 · 10.0.0.0/8 · 172.16.0.0/12 · 127.0.0.0/8', target: 'direct', kind: 'rule' },
     { id: 'local-domains', title: 'Локальные имена', detail: 'lan · local · localhost · home.arpa', target: 'direct', kind: 'rule' },
-  ];
+  );
 
+  // Per-application rules (desktop: matched by process name via find_process).
   for (const ar of normalizeAppRules(opts.appRules ?? []).filter((r) => r.enabled)) {
-    rules.push({ id: `app-${ar.id}`, title: ar.process, detail: 'приложение · по имени процесса', target: ar.target, kind: 'app' });
+    const matcher = { process_name: [ar.process] };
+    rules.push(actionRule(matcher, ar.target));
+    views.push({ id: `app-${ar.id}`, title: ar.process, detail: 'приложение · по имени процесса', target: ar.target, kind: 'app' });
   }
 
+  // Custom rules: domain-based matchers run before the built-in presets so explicit user choices
+  // override them; IP-based matchers need both the domain rules and preset lists to keep priority.
+  const customStage1: { rule: CustomRouteRule; m: Matcher }[] = [];
+  const customStage2: { rule: CustomRouteRule; m: Matcher }[] = [];
   if (mode === 'smart' || mode === 'rules') {
-    const optional: { key: RuleToggleKey; id: string; title: string; detail: string; target: string }[] = [
-      { key: 'ruDomains', id: 'ru-domains', title: 'Российские домены', detail: 'rule-set: geosite-ru', target: 'direct' },
-      { key: 'ruIp', id: 'ru-ip', title: 'Российские IP', detail: 'rule-set: geoip-ru', target: 'direct' },
-      { key: 'ads', id: 'ads', title: 'Реклама и трекеры', detail: 'rule-set: geosite-ads', target: 'block' },
-    ];
-    for (const r of optional) {
-      if (!active(r.key) && !showDisabled) continue;
-      rules.push({
-        id: r.id,
-        title: r.title,
-        detail: r.detail,
-        target: r.target,
-        kind: 'rule',
-        requiresRuleSet: true,
-        ...(configurable ? { toggleKey: r.key, enabled: toggles[r.key] } : {}),
-      });
+    for (const rule of normalizeCustomRules(opts.customRules ?? []).filter((r) => r.enabled)) {
+      const m = buildMatcher(rule.kind, rule.value, 'custom', ruleSets, includeRuleSets);
+      if (!m) continue;
+      if (m.requiresRuleSet && !includeRuleSets) continue;
+      (m.needsResolve ? customStage2 : customStage1).push({ rule, m });
     }
   }
+  for (const { rule, m } of customStage1) {
+    rules.push(actionRule(m.sb, rule.target));
+    if (rule.target === 'direct') addDnsDirect(m.sb);
+    views.push({
+      id: `custom-${rule.id}`,
+      title: KIND_TITLES_RU[rule.kind] ?? rule.kind,
+      detail: rule.value,
+      target: rule.target,
+      kind: 'rule',
+      ruleKind: rule.kind,
+      ...(m.requiresRuleSet ? { requiresRuleSet: true } : {}),
+    });
+  }
+
   let finalTarget: RouteTarget = 'proxy';
   let finalDetail = 'трафик, не совпавший с правилами выше';
+  let resolveNeeded = false;
+
+  if (mode === 'smart' || mode === 'rules') {
+    // Presets run in this order: ads blocked first (including RU ad domains), then RU direct.
+    const ads: { key: RuleToggleKey; sb: Record<string, unknown>; view: Omit<RuleView, 'toggleKey' | 'enabled'> } = {
+      key: 'ads',
+      sb: actionRule({ rule_set: ['geosite-ads'] }, 'block'),
+      view: { id: 'ads', title: 'Реклама и трекеры', detail: 'rule-set: geosite-ads', target: 'block', kind: 'rule', requiresRuleSet: true },
+    };
+    const ruDomains = {
+      key: 'ruDomains' as RuleToggleKey,
+      sb: actionRule({ rule_set: ['geosite-ru'] }, 'direct'),
+      view: { id: 'ru-domains', title: 'Российские домены', detail: 'rule-set: geosite-ru', target: 'direct', kind: 'rule', requiresRuleSet: true } as Omit<RuleView, 'toggleKey' | 'enabled'>,
+    };
+    const ruIp = {
+      key: 'ruIp' as RuleToggleKey,
+      sb: actionRule({ rule_set: ['geoip-ru'] }, 'direct'),
+      view: { id: 'ru-ip', title: 'Российские IP', detail: 'rule-set: geoip-ru', target: 'direct', kind: 'rule', requiresRuleSet: true } as Omit<RuleView, 'toggleKey' | 'enabled'>,
+    };
+    const addPreset = (preset: typeof ads | typeof ruDomains | typeof ruIp, tag: string, url: string) => {
+      const on = active(preset.key);
+      if (on) {
+        if (!includeRuleSets) return;
+        if (!ruleSets.some((r) => r.tag === tag)) ruleSets.push({ tag, url });
+        rules.push(preset.sb);
+        if (preset === ruDomains) addDnsDirect({ rule_set: [tag] });
+      } else if (!(configurable && includeDisabled && includeRuleSets)) {
+        return;
+      }
+      views.push({
+        ...preset.view,
+        ...(configurable ? { toggleKey: preset.key, enabled: on } : {}),
+      });
+    };
+    addPreset(ads, 'geosite-ads', RULE_SET_URLS.ads);
+    addPreset(ruDomains, 'geosite-ru', RULE_SET_URLS.ruDomains);
+
+    if (customStage2.length || (active('ruIp') && includeRuleSets)) {
+      resolveNeeded = true;
+      rules.push({ action: 'resolve' });
+    }
+    for (const { rule, m } of customStage2) {
+      rules.push(actionRule(m.sb, rule.target));
+      views.push({
+        id: `custom-${rule.id}`,
+        title: KIND_TITLES_RU[rule.kind] ?? rule.kind,
+        detail: rule.value,
+        target: rule.target,
+        kind: 'rule',
+        ruleKind: rule.kind,
+        ...(m.requiresRuleSet ? { requiresRuleSet: true } : {}),
+      });
+    }
+    addPreset(ruIp, 'geoip-ru', RULE_SET_URLS.ruIp);
+  }
+
   if (mode === 'all') finalDetail = 'весь трафик через туннель';
+
   if (mode === 'subscription') {
-    const hasSubRules = !!opts.subscriptionRules && opts.subscriptionRules.length > 0;
-    const sub = translateSubRules(opts.subscriptionRules ?? [], true);
-    rules.push(...sub.views);
-    ruleSets.push(...sub.ruleSets);
-    finalTarget = hasSubRules ? sub.finalTarget : 'proxy';
+    const subRules = opts.subscriptionRules ?? [];
+    const hasSubRules = subRules.length > 0;
+    const stage1: Record<string, unknown>[] = [];
+    const stage2: Record<string, unknown>[] = [];
+    const stage1Views: RuleView[] = [];
+    const stage2Views: RuleView[] = [];
+    // Index across all sub rules keeps view ids stable even when some rules are skipped.
+    for (let i = 0; i < subRules.length; i++) {
+      const r = subRules[i];
+      if (r.kind === 'final') {
+        finalTarget = r.target;
+        continue;
+      }
+      const m = buildMatcher(r.kind, r.value, 'sub', ruleSets, includeRuleSets);
+      if (!m) continue;
+      if (m.requiresRuleSet && !includeRuleSets) continue;
+      const sb = actionRule(m.sb, r.target);
+      const view: RuleView = {
+        id: `sub-${i}`,
+        title: KIND_TITLES_RU[r.kind] ?? r.kind,
+        detail: r.value,
+        target: r.target,
+        kind: 'rule',
+        ruleKind: r.kind,
+        ...(m.requiresRuleSet ? { requiresRuleSet: true } : {}),
+      };
+      if (m.needsResolve) {
+        stage2.push(sb);
+        stage2Views.push(view);
+      } else {
+        stage1.push(sb);
+        stage1Views.push(view);
+        if (r.target === 'direct') addDnsDirect(m.sb);
+      }
+    }
+    rules.push(...stage1);
+    views.push(...stage1Views);
+    if (stage2.length) {
+      resolveNeeded = true;
+      rules.push({ action: 'resolve' });
+      rules.push(...stage2);
+      views.push(...stage2Views);
+    }
     finalDetail = !hasSubRules
       ? 'весь трафик через туннель'
       : finalTarget === 'direct'
@@ -223,9 +389,29 @@ export function routePlan(
         : finalTarget === 'block'
           ? 'блокировать — по правилам подписки'
           : 'через туннель — по правилам подписки';
+    if (hasSubRules && finalTarget === 'block') {
+      // route.final cannot point at reject; a catch-all reject before the final outbound blocks everything else.
+      rules.push({ action: 'reject', method: 'default' });
+    }
   }
-  rules.push({ id: 'final', title: 'Всё остальное', detail: finalDetail, target: finalTarget, kind: 'final' });
-  return { rules, ruleSets, finalDirect: finalTarget === 'direct' };
+
+  views.push({ id: 'final', title: 'Всё остальное', detail: finalDetail, target: finalTarget, kind: 'final' });
+  return { rules, views, ruleSets, finalTarget, resolveNeeded, dnsDirectMatchers };
+}
+
+export function routePlan(
+  mode: RoutingMode,
+  rawToggles?: Partial<RuleToggles> | null,
+  opts: { includeDisabled?: boolean; appRules?: AppRule[] | null; customRules?: CustomRouteRule[] | null; subscriptionRules?: SubRouteRule[] | null } = {},
+): { rules: RuleView[]; ruleSets: RuleSetDef[]; finalDirect: boolean } {
+  const compiled = compileRoute(mode, rawToggles, {
+    includeRuleSets: true,
+    includeDisabled: opts.includeDisabled,
+    appRules: opts.appRules,
+    customRules: opts.customRules,
+    subscriptionRules: opts.subscriptionRules,
+  });
+  return { rules: compiled.views, ruleSets: compiled.ruleSets, finalDirect: compiled.finalTarget === 'direct' };
 }
 
 export function describeRules(
@@ -234,23 +420,30 @@ export function describeRules(
   rawToggles?: Partial<RuleToggles> | null,
   appRules?: AppRule[] | null,
   subscriptionRules?: SubRouteRule[] | null,
+  customRules?: CustomRouteRule[] | null,
 ): RulesView {
-  // Disabled rules are kept in the view with enabled:false so the UI can render their switches.
-  const plan = routePlan(mode, rawToggles, { includeDisabled: true, appRules, subscriptionRules });
-  // Without remote rule-sets those rules are not in the config, so they must not be listed as active.
-  const rules = includeRuleSets
-    ? plan.rules
-    : plan.rules.filter((r) => r.id !== 'ru-domains' && r.id !== 'ru-ip' && r.id !== 'ads' && !r.requiresRuleSet);
+  const compiled = compileRoute(mode, rawToggles, {
+    includeRuleSets,
+    includeDisabled: true,
+    appRules,
+    customRules,
+    subscriptionRules,
+  });
   return {
     mode,
     modeLabel: MODE_LABEL_RU[mode],
-    rules,
+    rules: compiled.views,
     dns: ['dns-local → системный резолвер', 'dns-remote → https://1.1.1.1/dns-query через туннель'],
-    ruleSets: includeRuleSets ? plan.ruleSets : [],
+    ruleSets: compiled.ruleSets,
   };
 }
 
-function buildDns(mode: 'tunnel' | 'probe', opts: BuildOptions, hasProxy: boolean) {
+function buildDns(
+  mode: 'tunnel' | 'probe',
+  hasProxy: boolean,
+  dnsDirectMatchers: Record<string, unknown>[],
+  blockIpv6: boolean,
+): Record<string, unknown> {
   if (mode === 'probe') {
     return {
       servers: [{ type: 'local', tag: 'dns-local' }],
@@ -258,7 +451,15 @@ function buildDns(mode: 'tunnel' | 'probe', opts: BuildOptions, hasProxy: boolea
       strategy: 'prefer_ipv4',
     };
   }
-  const dns: Record<string, unknown> = {
+  const dnsRules: Record<string, unknown>[] = [
+    { domain_suffix: [...LOCAL_DOMAIN_SUFFIXES], action: 'route', server: 'dns-local' },
+  ];
+  // Direct rules (RU domains, user/subscription direct domains): resolve locally so CDNs return
+  // nearby addresses and direct traffic never depends on the tunnel's DNS.
+  for (const matcher of dnsDirectMatchers) {
+    dnsRules.push({ ...matcher, action: 'route', server: 'dns-local' });
+  }
+  return {
     servers: [
       { type: 'local', tag: 'dns-local' },
       {
@@ -271,70 +472,12 @@ function buildDns(mode: 'tunnel' | 'probe', opts: BuildOptions, hasProxy: boolea
         ...(hasProxy ? { detour: PROXY_TAG } : {}),
       },
     ],
-    rules: [
-      {
-        domain_suffix: ['lan', 'local', 'localhost', 'home.arpa'],
-        action: 'route',
-        server: 'dns-local',
-      },
-    ],
+    rules: dnsRules,
     final: hasProxy ? 'dns-remote' : 'dns-local',
-    strategy: 'prefer_ipv4',
+    strategy: blockIpv6 ? 'ipv4_only' : 'prefer_ipv4',
     cache_capacity: 4096,
     reverse_mapping: true,
   };
-  void opts;
-  return dns;
-}
-
-function buildRouteRules(
-  mode: RoutingMode,
-  includeRuleSets: boolean,
-  rawToggles?: Partial<RuleToggles> | null,
-  appRules?: AppRule[] | null,
-  subscriptionRules?: SubRouteRule[] | null,
-  blockIpv6 = false,
-): { rules: Record<string, unknown>[]; finalDirect: boolean } {
-  const toggles = normalizeRuleToggles(rawToggles ?? DEFAULT_RULE_TOGGLES);
-  const configurable = mode === 'rules';
-  const active = (key: RuleToggleKey) => !configurable || toggles[key];
-  const rules: Record<string, unknown>[] = [];
-  // Android's tun advertises IPv6 even when the VPN server has no IPv6 egress. Without this, apps
-  // (and Android Private DNS / cached AAAA) pick IPv6 destinations, the proxy silently drops them
-  // and Chrome reports ERR_CONNECTION_CLOSED / QUIC errors. Rejecting IPv6 before sniff makes the
-  // core answer with TCP RST / ICMPv6 unreachable immediately so clients fall back to IPv4.
-  if (blockIpv6) {
-    rules.push({ ip_cidr: ['::/0'], action: 'reject', method: 'default', no_drop: true });
-  }
-  rules.push(
-    { action: 'sniff', timeout: '300ms' },
-    { protocol: 'dns', action: 'hijack-dns' },
-    { ip_is_private: true, action: 'route', outbound: DIRECT_TAG },
-    { domain_suffix: ['local', 'lan', 'localhost', 'home.arpa'], action: 'route', outbound: DIRECT_TAG },
-  );
-  // Per-application rules (desktop: matched by process name via find_process).
-  for (const ar of normalizeAppRules(appRules ?? []).filter((r) => r.enabled)) {
-    rules.push(
-      ar.target === 'block'
-        ? { process_name: [ar.process], action: 'reject', method: 'default' }
-        : { process_name: [ar.process], action: 'route', outbound: ar.target === 'direct' ? DIRECT_TAG : PROXY_TAG },
-    );
-  }
-  if (mode === 'smart' || mode === 'rules') {
-    if (includeRuleSets) {
-      if (active('ruDomains')) rules.push({ rule_set: ['geosite-ru'], action: 'route', outbound: DIRECT_TAG });
-      if (active('ruIp')) rules.push({ rule_set: ['geoip-ru'], action: 'route', outbound: DIRECT_TAG });
-      if (active('ads')) rules.push({ rule_set: ['geosite-ads'], action: 'reject', method: 'default' });
-    }
-  }
-  let finalDirect = false;
-  if (mode === 'subscription') {
-    const sub = translateSubRules(subscriptionRules ?? [], includeRuleSets);
-    rules.push(...sub.rules);
-    if (sub.finalTarget === 'direct') finalDirect = true;
-    else if (sub.finalTarget === 'block') rules.push({ action: 'reject', method: 'default' });
-  }
-  return { rules, finalDirect };
 }
 
 export function buildConfig(opts: BuildOptions): BuiltConfig {
@@ -398,40 +541,35 @@ export function buildConfig(opts: BuildOptions): BuiltConfig {
   const allOutbounds = [selector, ...outbounds, { type: 'direct', tag: DIRECT_TAG }];
 
   const appRules = normalizeAppRules(opts.settings.appRules);
+  const customRules = normalizeCustomRules(opts.settings.customRules);
   const subRules = opts.settings.routingMode === 'subscription' ? pickSubscriptionRules(opts.defaultServerId, opts.servers, opts.subscriptions) : null;
-  const plan = routePlan(opts.settings.routingMode, opts.settings.rulesConfig, {
-    appRules,
-    subscriptionRules: subRules,
-  });
-  const builtRoute = buildRouteRules(
-    opts.settings.routingMode,
+  const blockIpv6 = opts.mode === 'tunnel' && !!opts.blockIpv6;
+  const compiled = compileRoute(opts.settings.routingMode, opts.settings.rulesConfig, {
     includeRuleSets,
-    opts.settings.rulesConfig,
+    includeDisabled: false,
     appRules,
-    subRules,
-    opts.mode === 'tunnel' && !!opts.blockIpv6,
-  );
-  const routeRules = builtRoute.rules;
-  const ruleSetDefs = includeRuleSets
-    ? plan.ruleSets.map((rs) => ({
-        type: 'remote',
-        tag: rs.tag,
-        format: 'binary',
-        url: rs.url,
-        update_interval: '1d',
-        download_detour: PROXY_TAG,
-      }))
-    : [];
+    customRules,
+    subscriptionRules: subRules,
+    blockIpv6,
+  });
+  const ruleSetDefs = compiled.ruleSets.map((rs) => ({
+    type: 'remote',
+    tag: rs.tag,
+    format: 'binary',
+    url: rs.url,
+    update_interval: '1d',
+    download_detour: PROXY_TAG,
+  }));
 
   const config: Record<string, unknown> = {
     log: { level: opts.logLevel ?? 'info', timestamp: true },
-    dns: buildDns(opts.mode, opts, hasProxy),
+    dns: buildDns(opts.mode, hasProxy, compiled.dnsDirectMatchers, blockIpv6),
     inbounds: [],
     outbounds: allOutbounds,
     route: {
-      rules: routeRules,
+      rules: compiled.rules,
       ...(ruleSetDefs.length ? { rule_set: ruleSetDefs } : {}),
-      final: hasProxy && !builtRoute.finalDirect ? PROXY_TAG : DIRECT_TAG,
+      final: hasProxy && compiled.finalTarget !== 'direct' ? PROXY_TAG : DIRECT_TAG,
       auto_detect_interface: true,
       default_domain_resolver: 'dns-local',
       find_process: opts.mode === 'tunnel',
@@ -478,7 +616,7 @@ export function buildConfig(opts: BuildOptions): BuiltConfig {
     config,
     tagByServerId,
     serverIdByTag,
-    ruleViews: describeRules(opts.settings.routingMode, includeRuleSets, opts.settings.rulesConfig, appRules, subRules),
+    ruleViews: describeRules(opts.settings.routingMode, includeRuleSets, opts.settings.rulesConfig, appRules, subRules, customRules),
     endpointServerIds,
   };
 }

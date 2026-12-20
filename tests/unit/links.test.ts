@@ -581,4 +581,46 @@ describe('Xray subscription configs (Happ-style array with balancer)', () => {
     expect(r.profiles).toHaveLength(1);
     expect(r.profiles[0].outbound).toMatchObject({ server: 'n.example.com', server_port: 8443, transport: { type: 'ws', path: '/ws' } });
   });
+
+  it('imports Happ/Xray routing rules (geosite, geoip, ports, processes) alongside the balancer', () => {
+    const cfg = {
+      ...base,
+      remarks: 'Auto routing',
+      outbounds: [
+        vless('bal-1-vless', '/a'),
+        vless('bal-1-vless-2', '/b'),
+        { tag: 'direct', protocol: 'freedom', settings: {} },
+        { tag: 'block', protocol: 'blackhole', settings: {} },
+      ],
+      routing: {
+        balancers: [{ tag: 'balancer', selector: ['bal-1-'], fallbackTag: 'bal-1-vless', strategy: { type: 'leastLoad' } }],
+        rules: [
+          { type: 'field', domain: ['geosite:category-ads-all', 'domain:ads.example.com', 'full:exact.test', 'keyword:track', 'regexp:.*\\.ru$'], outboundTag: 'block' },
+          { type: 'field', domain: ['geosite:category-ru', 'domain:ru.example'], outboundTag: 'direct' },
+          { type: 'field', ip: ['geoip:ru', '203.0.113.0/24', '198.51.100.9'], port: '80,443,8000-8100', outboundTag: 'direct' },
+          { type: 'field', process: ['C:\\\\Games\\\\steam.exe'], outboundTag: 'direct' },
+          { type: 'field', network: 'tcp,udp', balancerTag: 'balancer' },
+          { type: 'field', source: ['10.0.0.0/8'], outboundTag: 'direct' },
+        ],
+      },
+    };
+    const r = parseLinks(JSON.stringify([cfg]));
+    expect(r.profiles.map((p) => p.name)).toEqual(['Auto routing']);
+    expect(r.profiles[0].group?.outbounds).toHaveLength(2);
+    expect(r.routing).toEqual([
+      { kind: 'geosite', value: 'category-ads-all', target: 'block' },
+      { kind: 'domain-suffix', value: 'ads.example.com', target: 'block' },
+      { kind: 'domain', value: 'exact.test', target: 'block' },
+      { kind: 'domain-keyword', value: 'track', target: 'block' },
+      { kind: 'geosite', value: 'category-ru', target: 'direct' },
+      { kind: 'domain-suffix', value: 'ru.example', target: 'direct' },
+      { kind: 'geoip', value: 'RU', target: 'direct' },
+      { kind: 'ip-cidr', value: '203.0.113.0/24', target: 'direct' },
+      { kind: 'ip-cidr', value: '198.51.100.9/32', target: 'direct' },
+      { kind: 'port', value: '80', target: 'direct' },
+      { kind: 'port', value: '443', target: 'direct' },
+      { kind: 'port', value: '8000-8100', target: 'direct' },
+      { kind: 'process-name', value: 'steam.exe', target: 'direct' },
+    ]);
+  });
 });

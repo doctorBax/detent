@@ -33,6 +33,9 @@ export default {
     },
     themeToDark: 'Switch to dark theme',
     themeToLight: 'Switch to light theme',
+    orbOn: 'Dizo :D',
+    orbOff: 'Dizo :\\',
+    orbHint: 'Tap the orb to toggle its mood',
   },
   footer: {
     brandText: 'A VPN client for sing-box on Windows, macOS and Android. Open source under the MIT license.',
@@ -276,9 +279,12 @@ export default {
 <li><strong>Smart</strong> — Russian domains and IPs go direct, ads are blocked, everything else goes through the tunnel.</li>
 <li><strong>All traffic</strong> — all system traffic goes through the tunnel. In system proxy mode this only covers apps that use the system proxy; Steam and games need TUN.</li>
 <li><strong>By rules</strong> — your own rules and Windows per-app rules: a process goes through the tunnel, direct or to the block list.</li>
-<li><strong>From subscription</strong> — routing supplied by the provider's config.</li>
+<li><strong>From subscription</strong> — routing from the provider's config: Clash, sing-box and Xray/Happ configs (domains, GeoSite, IP, GeoIP, ports, processes).</li>
 </ul>
-<p>Changing the mode while connected restarts the core so the new rules apply immediately.</p>`,
+<h3>Custom rules and DNS</h3>
+<p>On the Active rules screen you can add custom rules: domain, domain with subdomains, keyword, IP or subnet, port or port range, application, GeoSite category or GeoIP country — routed through the tunnel, direct or blocked. They are checked before the built-in lists. Local networks and names always go direct, and ads are blocked before Russian domains bypass the tunnel.</p>
+<p>DNS is split: local names and direct domains (Russian ones and your direct rules) use the system resolver, everything else uses DoH <span class="mono">1.1.1.1</span> through the tunnel. Before IP rules the core resolves the domain, so GeoIP rules work for domain connections too.</p>
+<p>Changing the mode or rules while connected restarts the core so the changes apply immediately.</p>`,
       },
       {
         id: 'updates',

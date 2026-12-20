@@ -152,7 +152,7 @@ describe('buildConfig', () => {
       expect(cfg.experimental.cache_file).toEqual({ enabled: true, path: cachePath });
       expect(cfg.cache_file).toBeUndefined();
       if (includeRuleSets) {
-        expect(cfg.route.rule_set.map((x: any) => x.tag)).toEqual(['geosite-ru', 'geoip-ru', 'geosite-ads']);
+        expect(cfg.route.rule_set.map((x: any) => x.tag)).toEqual(['geosite-ads', 'geosite-ru', 'geoip-ru']);
       } else {
         expect(cfg.route.rule_set).toBeUndefined();
       }
@@ -303,7 +303,7 @@ describe('buildConfig', () => {
     expect(offCfg.route.final).toBe('proxy');
     expect(allOff.ruleViews.ruleSets).toHaveLength(0);
     const toggleRows = allOff.ruleViews.rules.filter((r) => r.toggleKey);
-    expect(toggleRows.map((r) => r.id)).toEqual(['ru-domains', 'ru-ip', 'ads']);
+    expect(toggleRows.map((r) => r.id)).toEqual(['ads', 'ru-domains', 'ru-ip']);
     expect(toggleRows.every((r) => r.enabled === false)).toBe(true);
     expect(allOff.ruleViews.rules[allOff.ruleViews.rules.length - 1].kind).toBe('final');
 
@@ -320,7 +320,7 @@ describe('buildConfig', () => {
     // Smart is a fixed preset: stale toggles must not change it.
     const smartOff = mk({ ruDomains: false, ruIp: false, ads: false }, 'smart');
     const smartCfg = smartOff.config as any;
-    expect(smartCfg.route.rule_set.map((rs: any) => rs.tag)).toEqual(['geosite-ru', 'geoip-ru', 'geosite-ads']);
+    expect(smartCfg.route.rule_set.map((rs: any) => rs.tag)).toEqual(['geosite-ads', 'geosite-ru', 'geoip-ru']);
     expect(smartCfg.route.rules.some((x: any) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads') && x.action === 'reject')).toBe(true);
     expect(smartCfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443)).toBe(false);
     expect(smartOff.ruleViews.rules.some((r) => r.id === 'quic')).toBe(false);
@@ -506,5 +506,173 @@ describe('buildConfig auto balancer group', () => {
     const members = cfg.outbounds.filter((o: any) => o.tag === `${tag}-m0` || o.tag === `${tag}-m1`);
     expect(members.map((o: any) => o.transport.path).sort()).toEqual(['/lab/cascade', '/lab/germany']);
     expect(cfg.outbounds[0].outbounds).not.toContain(`${tag}-m0`);
+  });
+});
+
+describe('routing pipeline', () => {
+  const servers = makeServers();
+  const common = { clashPort: 19290, clashSecret: 'secret', cachePath: path.join(os.tmpdir(), 'dizo-pipeline-cache.db'), logLevel: 'warn' as const };
+  const build = (over: Partial<Parameters<typeof buildConfig>[0]> = {}) =>
+    buildConfig({
+      ...common,
+      servers,
+      settings: { routingMode: 'smart', connectionMode: 'system-proxy' },
+      mode: 'tunnel',
+      proxyPort: 2080,
+      defaultServerId: 'a1',
+      includeRuleSets: true,
+      ...over,
+    });
+
+  it('blocks ads before RU direct, resolves before IP rules and splits DNS for direct domains', () => {
+    const built = build();
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    const cfg = built.config as any;
+    const rules: any[] = cfg.route.rules;
+    const idx = (pred: (x: any) => boolean) => rules.findIndex(pred);
+    const ads = idx((x) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads') && x.action === 'reject');
+    const ruDomains = idx((x) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ru'));
+    const resolve = idx((x) => x.action === 'resolve');
+    const ruIp = idx((x) => Array.isArray(x.rule_set) && x.rule_set.includes('geoip-ru'));
+    expect(ads).toBeGreaterThan(-1);
+    expect(ruDomains).toBeGreaterThan(ads);
+    expect(resolve).toBeGreaterThan(ruDomains);
+    expect(ruIp).toBeGreaterThan(resolve);
+    expect(rules[resolve]).toEqual({ action: 'resolve' });
+
+    // DNS: local names and direct (RU) domains use the local resolver, everything else DoH via tunnel.
+    expect(cfg.dns.rules).toContainEqual({ rule_set: ['geosite-ru'], action: 'route', server: 'dns-local' });
+    expect(cfg.dns.rules[0]).toMatchObject({ action: 'route', server: 'dns-local' });
+    expect(cfg.dns.final).toBe('dns-remote');
+    expect(cfg.dns.servers.find((s: any) => s.tag === 'dns-remote')).toMatchObject({ detour: 'proxy' });
+
+    // The readable rule view mirrors the config order.
+    const viewIds = built.ruleViews.rules.map((x) => x.id);
+    expect(viewIds.indexOf('ads')).toBeGreaterThan(-1);
+    expect(viewIds.indexOf('ads')).toBeLessThan(viewIds.indexOf('ru-domains'));
+    expect(viewIds.indexOf('ru-domains')).toBeLessThan(viewIds.indexOf('ru-ip'));
+  });
+
+  it('skips resolve and remote DNS rules when no IP rule needs them', () => {
+    const built = build({ settings: { routingMode: 'rules', connectionMode: 'system-proxy', rulesConfig: { ruDomains: true, ruIp: false, ads: true } } });
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    const cfg = built.config as any;
+    expect(cfg.route.rules.some((x: any) => x.action === 'resolve')).toBe(false);
+    expect(cfg.dns.rules).toContainEqual({ rule_set: ['geosite-ru'], action: 'route', server: 'dns-local' });
+  });
+
+  it('compiles custom rules before presets, groups IP matchers after resolve and adds DNS rules for direct domains', () => {
+    const customRules = [
+      { id: 'c1', kind: 'domain-suffix' as const, value: 'Ads.Example.com', target: 'proxy' as const, enabled: true },
+      { id: 'c2', kind: 'ip-cidr' as const, value: '203.0.113.7', target: 'direct' as const, enabled: true },
+      { id: 'c3', kind: 'port' as const, value: '8000-8100', target: 'block' as const, enabled: true },
+      { id: 'c4', kind: 'geosite' as const, value: 'YouTube', target: 'direct' as const, enabled: true },
+      { id: 'c5', kind: 'geoip' as const, value: 'de', target: 'direct' as const, enabled: true },
+      { id: 'c6', kind: 'domain' as const, value: 'off.example', target: 'block' as const, enabled: false },
+    ];
+    const built = build({ settings: { routingMode: 'smart', connectionMode: 'system-proxy', customRules } });
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    const cfg = built.config as any;
+    const rules: any[] = cfg.route.rules;
+    const idx = (pred: (x: any) => boolean) => rules.findIndex(pred);
+    expect(cfg.route.rule_set.map((x: any) => x.tag)).toEqual([
+      'custom-geosite-youtube',
+      'custom-geoip-de',
+      'geosite-ads',
+      'geosite-ru',
+      'geoip-ru',
+    ]);
+    const domainRule = idx((x) => Array.isArray(x.domain_suffix) && x.domain_suffix[0] === 'ads.example.com');
+    const portRule = idx((x) => Array.isArray(x.port_range) && x.port_range[0] === '8000:8100');
+    const adsRule = idx((x) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads'));
+    const resolve = idx((x) => x.action === 'resolve');
+    const ipRule = idx((x) => Array.isArray(x.ip_cidr) && x.ip_cidr[0] === '203.0.113.7/32');
+    const geoRule = idx((x) => Array.isArray(x.rule_set) && x.rule_set.includes('custom-geoip-de'));
+    const ruIp = idx((x) => Array.isArray(x.rule_set) && x.rule_set.includes('geoip-ru'));
+    expect(domainRule).toBeGreaterThan(-1);
+    expect(domainRule).toBeLessThan(portRule);
+    expect(portRule).toBeLessThan(adsRule);
+    expect(adsRule).toBeLessThan(resolve);
+    expect(resolve).toBeLessThan(ipRule);
+    expect(ipRule).toBeLessThan(geoRule);
+    expect(geoRule).toBeLessThan(ruIp);
+    expect(rules[domainRule]).toEqual({ domain_suffix: ['ads.example.com'], action: 'route', outbound: 'proxy' });
+    expect(rules[portRule]).toEqual({ port_range: ['8000:8100'], action: 'reject', method: 'default' });
+    expect(rules.some((x) => Array.isArray(x.domain) && x.domain.includes('off.example'))).toBe(false);
+
+    // Direct domain rules also resolve locally; proxy/block ones do not.
+    expect(cfg.dns.rules).toContainEqual({ rule_set: ['custom-geosite-youtube'], action: 'route', server: 'dns-local' });
+    expect(cfg.dns.rules.some((x: any) => Array.isArray(x.domain_suffix) && x.domain_suffix.includes('ads.example.com'))).toBe(false);
+
+    // The view lists custom rules with their matcher kind, in execution order.
+    const customViews = built.ruleViews.rules.filter((x) => x.id.startsWith('custom-'));
+    expect(customViews.map((x) => `${x.id}:${x.ruleKind}:${x.target}`)).toEqual([
+      'custom-c1:domain-suffix:proxy',
+      'custom-c3:port:block',
+      'custom-c4:geosite:direct',
+      'custom-c2:ip-cidr:direct',
+      'custom-c5:geoip:direct',
+    ]);
+
+    // Without remote rule-sets GeoIP/GeoSite custom rules are omitted instead of producing a broken config.
+    const noSets = build({ settings: { routingMode: 'smart', connectionMode: 'system-proxy', customRules }, includeRuleSets: false });
+    const r2 = check(noSets.config);
+    expect(r2.out, r2.out).toBe('');
+    const cfg2 = noSets.config as any;
+    expect(cfg2.route.rule_set).toBeUndefined();
+    expect(cfg2.route.rules.some((x: any) => Array.isArray(x.rule_set))).toBe(false);
+    expect(noSets.ruleViews.rules.some((x) => x.id === 'custom-c4' || x.id === 'custom-c5')).toBe(false);
+    expect(noSets.ruleViews.rules.some((x) => x.id === 'custom-c1')).toBe(true);
+  });
+
+  it('subscription rules support geosite/port, resolve IP matchers and keep view order aligned', () => {
+    const subscriptions = [
+      {
+        id: 'sub1',
+        name: 'Sub',
+        url: 'https://example.com/sub',
+        userAgentPreset: 'dapp' as never,
+        customUserAgent: null,
+        sendHwid: false,
+        allowInsecureHttp: false,
+        autoUpdate: true,
+        updateIntervalMin: 60,
+        lastUpdatedAt: null,
+        lastError: null,
+        expireAt: null,
+        totalBytes: null,
+        usedBytes: null,
+        routing: [
+          { kind: 'domain-suffix' as const, value: 'direct.test', target: 'direct' as const },
+          { kind: 'geosite' as const, value: 'category-ads-all', target: 'block' as const },
+          { kind: 'port' as const, value: '443', target: 'proxy' as const },
+          { kind: 'geoip' as const, value: 'ru', target: 'direct' as const },
+          { kind: 'final' as const, value: '', target: 'proxy' as const },
+        ],
+      },
+    ];
+    const built = build({ subscriptions, settings: { routingMode: 'subscription', connectionMode: 'system-proxy' } });
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    const cfg = built.config as any;
+    const rules: any[] = cfg.route.rules;
+    const idx = (pred: (x: any) => boolean) => rules.findIndex(pred);
+    const port = idx((x) => Array.isArray(x.port) && x.port[0] === 443);
+    const resolve = idx((x) => x.action === 'resolve');
+    const geo = idx((x) => Array.isArray(x.rule_set) && x.rule_set.includes('sub-geoip-ru'));
+    expect(port).toBeGreaterThan(-1);
+    expect(port).toBeLessThan(resolve);
+    expect(geo).toBeGreaterThan(resolve);
+    expect(cfg.route.rule_set.map((x: any) => x.tag)).toEqual(['sub-geosite-category-ads-all', 'sub-geoip-ru']);
+    expect(cfg.dns.rules).toContainEqual({ domain_suffix: ['direct.test'], action: 'route', server: 'dns-local' });
+    expect(built.ruleViews.rules.filter((x) => x.id.startsWith('sub-')).map((x) => `${x.id}:${x.ruleKind}:${x.target}`)).toEqual([
+      'sub-0:domain-suffix:direct',
+      'sub-1:geosite:block',
+      'sub-2:port:proxy',
+      'sub-3:geoip:direct',
+    ]);
   });
 });
