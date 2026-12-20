@@ -1,5 +1,36 @@
 [
   {
+    "tag": "v0.1.16",
+    "name": "Dizo 0.1.16 — маршрутизация: свои правила, раздельный DNS, импорт Happ/Xray",
+    "version": "0.1.16",
+    "publishedAt": "2026-12-20T21:39:53Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.16",
+    "prerelease": false,
+    "body": "Dizo 0.1.16 — маршрутизация переписана: свои правила, раздельный DNS и импорт правил Happ/Xray\n\n- Маршрутизация собрана в один компилятор для конфига sing-box и экрана «Активные правила»: порядок правил в интерфейсе совпадает с ядром.\n- Свои правила в «Активные правила»: домен, домен с поддоменами, ключевое слово, IP или подсеть, порт или диапазон, приложение, категория GeoSite, страна GeoIP → через туннель / напрямую / блок. Проверяются раньше встроенных наборов.\n- Исправлен порядок: реклама блокируется до обхода российских доменов; перед IP-правилами (GeoIP и свои подсети) ядро резолвит домен, поэтому `geoip-ru` и GeoIP-правила работают и для доменных подключений.\n- Раздельный DNS: локальные имена и прямые домены (RU и ваши правила «напрямую») идут через системный резолвер, остальные — DoH `1.1.1.1` через туннель.\n- «Из подписки» теперь импортирует правила из Xray/Happ-конфигов (включая balancer-подписки), Clash и sing-box: `domain:`/`full:`/`keyword:`, `geosite:`, `geoip:`, IP, порты, процессы; в Clash добавлены `GEOSITE` и `PROCESS-PATH`.\n- Сайт https://doctorbax.github.io/dizo/: кликабельный лого-шар в подвале переключает `:D` ↔ `:\\` с той же плавностью, что кнопка в «О программе»; телефон в первом экране на ПК целиком влезает с равными отступами сверху и снизу; шрифт больше не «прыгает» при загрузке (preload + block); обновлена документация по маршрутизации.\n- Проверки: `npm run typecheck`, 125 юнит-тестов (включая `sing-box check`), Android mock e2e 16/16.\n\n- Windows: `Dizo-Setup-0.1.16.exe`\n- Android: `Dizo-android-0.1.16.apk` (versionCode 17, versionName 0.1.16)\n- macOS: `Dizo-0.1.16-arm64.dmg` / `Dizo-0.1.16-x64.dmg` (собираются workflow и прикрепляются к релизу; подпись ad-hoc — при первом запуске «Всё равно открыть»).\n",
+    "assets": [
+      {
+        "name": "Dizo-0.1.16-arm64.dmg",
+        "size": 150719145,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.16/Dizo-0.1.16-arm64.dmg"
+      },
+      {
+        "name": "Dizo-0.1.16-x64.dmg",
+        "size": 161348243,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.16/Dizo-0.1.16-x64.dmg"
+      },
+      {
+        "name": "Dizo-android-0.1.16.apk",
+        "size": 42087263,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.16/Dizo-android-0.1.16.apk"
+      },
+      {
+        "name": "Dizo-Setup-0.1.16.exe",
+        "size": 143419616,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.16/Dizo-Setup-0.1.16.exe"
+      }
+    ]
+  },
+  {
     "tag": "v0.1.15",
     "name": "Dizo 0.1.15",
     "version": "0.1.15",
