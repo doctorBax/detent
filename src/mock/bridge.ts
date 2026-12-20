@@ -319,7 +319,7 @@ export function createMockBridge(): DizoBridge {
         tunnel: snapshot,
         ping,
         traffic: { ...traffic },
-        appInfo: { version: '0.1.10', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Dizo', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
+        appInfo: { version: '0.1.11', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Dizo', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
         rules: RULES,
       };
     },
@@ -547,7 +547,7 @@ export function createMockBridge(): DizoBridge {
         case 'checkUpdate':
           return {
             ok: true,
-            data: { current: '0.1.10', latest: '0.1.10', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
+            data: { current: '0.1.11', latest: '0.1.11', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
           };
         case 'installUpdate':
           return { ok: true };

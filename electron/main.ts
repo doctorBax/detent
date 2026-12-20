@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AppController } from './controller';
+import { curlFetch } from './net/curl-fetch';
 import { trayIconName } from './tray-state';
 import { installTrayMenuGuard } from './tray-guard';
 import type { AppSettings, RendererCommand, TunnelSnapshot } from '../shared/types';
@@ -203,9 +204,14 @@ async function bootstrapApp(): Promise<void> {
               try {
                 return await net.fetch(input, init as RequestInit);
               } catch (e2) {
-                const m1 = e1 instanceof Error ? e1.message : String(e1);
-                const m2 = e2 instanceof Error ? e2.message : String(e2);
-                throw new Error(`${m1}; net.fetch: ${m2}`);
+                try {
+                  return await curlFetch(input, init);
+                } catch (e3) {
+                  const m1 = e1 instanceof Error ? e1.message : String(e1);
+                  const m2 = e2 instanceof Error ? e2.message : String(e2);
+                  const m3 = e3 instanceof Error ? e3.message : String(e3);
+                  throw new Error(`${m1}; net.fetch: ${m2}; curl: ${m3}`);
+                }
               }
             }
           }

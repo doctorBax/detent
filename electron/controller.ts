@@ -600,7 +600,9 @@ export class AppController extends EventEmitter implements EngineHost {
     try {
       res = await fetchSubscription(draft, this.store.dataRef.identity, this.opts.systemLocale, this.opts.httpFetch);
     } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      const msg = e instanceof Error ? e.message : String(e);
+      this.core.logApp('error', `subscription fetch failed: ${msg}`);
+      return { ok: false, error: msg };
     }
     const meta = parseSubscriptionMeta(res.headers, res.body);
     const parsed = parseLinks(res.body);
@@ -723,6 +725,7 @@ export class AppController extends EventEmitter implements EngineHost {
       return { ok: true, data };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      this.core.logApp('error', `subscription refresh failed: ${msg}`);
       if (!stillValid()) return { ok: true };
       sub.lastError = msg;
       this.store.saveNow();

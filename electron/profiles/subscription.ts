@@ -2,7 +2,7 @@
 import { MAX_UPDATE_INTERVAL_MIN, type Subscription } from '../../shared/types';
 import type { Identity } from '../data/store';
 
-export const DIZO_VERSION = '0.1.10';
+export const DIZO_VERSION = '0.1.11';
 export const HAPP_VERSION = '4.11.2';
 export const INCY_VERSION = '4.0.1';
 const MAX_BODY = 8 * 1024 * 1024;
@@ -124,7 +124,20 @@ async function readBodyLimited(res: Response, max: number): Promise<Buffer> {
 }
 
 function fetchError(e: unknown): SubscriptionFetchError {
-  const msg = e instanceof Error ? e.message : String(e);
+  const parts: string[] = [];
+  let cur: unknown = e;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    if (cur instanceof Error) {
+      const c = cur as Error & { code?: unknown; cause?: unknown };
+      if (c.message) parts.push(c.message);
+      if (typeof c.code === 'string' && c.code && !parts.includes(c.code)) parts.push(c.code);
+      cur = c.cause;
+    } else {
+      parts.push(String(cur));
+      break;
+    }
+  }
+  const msg = [...new Set(parts)].join(': ') || String(e);
   const name = e && typeof e === 'object' && 'name' in e ? String((e as { name?: string }).name) : '';
   if (name === 'TimeoutError' || name === 'AbortError' || /abort|timeout/i.test(msg)) return new SubscriptionFetchError('Таймаут соединения');
   return new SubscriptionFetchError(`Сеть недоступна: ${msg}`);
