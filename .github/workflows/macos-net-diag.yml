@@ -1,0 +1,38 @@
+name: macOS Sequoia network diagnostics
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - name: Download Dizo 0.1.11 arm64 DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dmg
+          gh release download v0.1.11 --repo "${{ github.repository }}" --pattern 'Dizo-0.1.11-arm64.dmg' --dir dmg
+          ls -la dmg
+
+      - name: Mount and probe packaged app
+        run: |
+          sw_vers
+          uname -a
+          hdiutil attach dmg/Dizo-0.1.11-arm64.dmg -nobrowse -mountpoint /tmp/dizomnt
+          ls -la /tmp/dizomnt
+          xattr -dr com.apple.quarantine /tmp/dizomnt/Dizo.app || true
+          codesign -dv /tmp/dizomnt/Dizo.app 2>&1 | head -20 || true
+          node scripts/macos-net-diag.mjs /tmp/dizomnt/Dizo.app
+          hdiutil detach /tmp/dizomnt || true
