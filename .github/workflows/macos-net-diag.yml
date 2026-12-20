@@ -8,7 +8,15 @@ permissions:
 
 jobs:
   diag:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
 
@@ -18,21 +26,22 @@ jobs:
 
       - run: npm ci
 
-      - name: Download Dizo 0.1.11 arm64 DMG
+      - name: Download Dizo 0.1.11 ${{ matrix.arch }} DMG
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dmg
-          gh release download v0.1.11 --repo "${{ github.repository }}" --pattern 'Dizo-0.1.11-arm64.dmg' --dir dmg
+          gh release download v0.1.11 --repo "${{ github.repository }}" --pattern "Dizo-0.1.11-${{ matrix.arch }}.dmg" --dir dmg
           ls -la dmg
 
       - name: Mount and probe packaged app
         run: |
           sw_vers
           uname -a
-          hdiutil attach dmg/Dizo-0.1.11-arm64.dmg -nobrowse -mountpoint /tmp/dizomnt
+          hdiutil attach "dmg/Dizo-0.1.11-${{ matrix.arch }}.dmg" -nobrowse -mountpoint /tmp/dizomnt
           ls -la /tmp/dizomnt
-          xattr -dr com.apple.quarantine /tmp/dizomnt/Dizo.app || true
-          codesign -dv /tmp/dizomnt/Dizo.app 2>&1 | head -20 || true
-          node scripts/macos-net-diag.mjs /tmp/dizomnt/Dizo.app
+          ditto /tmp/dizomnt/Dizo.app /tmp/DizoDiag.app
+          xattr -cr /tmp/DizoDiag.app || true
+          codesign -dv /tmp/DizoDiag.app 2>&1 | head -20 || true
+          node scripts/macos-net-diag.mjs /tmp/DizoDiag.app
           hdiutil detach /tmp/dizomnt || true

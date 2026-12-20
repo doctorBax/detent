@@ -156,6 +156,7 @@ const result = await app.evaluate(async ({ app, net }, localBase) => {
     }
   }
   // System proxy / DNS sanity (read-only).
+  // (kept after redirect checks, before returning)
   try {
     out.proxy = cp.spawnSync('/usr/sbin/scutil', ['--proxy'], { encoding: 'utf8', timeout: 5000 }).stdout?.trim();
   } catch (e) {
@@ -171,6 +172,37 @@ const result = await app.evaluate(async ({ app, net }, localBase) => {
 
 const page = await app.firstWindow({ timeout: 30_000 });
 await page.waitForLoadState('domcontentloaded');
+
+// Real UI flow: write a link to the macOS pasteboard, open "Add server", press the Paste button,
+// enable Allow HTTP, submit, and confirm the subscription was actually fetched and stored.
+const uiFlow = {};
+try {
+  const clipText = `${localBase}/sub`;
+  await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), clipText);
+  await page.waitForTimeout(300);
+  const addBtn = page.locator('button').filter({ hasText: /Add server|Добавить сервер/i }).first();
+  await addBtn.click({ timeout: 15_000 });
+  await page.waitForSelector('#sub-url', { timeout: 10_000 });
+  const urlBox = page.locator('#sub-url').locator('xpath=ancestor::div[contains(@class,"field__box")]');
+  await urlBox.locator('button.field__paste').click();
+  await page.waitForTimeout(400);
+  uiFlow.pastedValue = await page.inputValue('#sub-url');
+  uiFlow.clipboardBridgeValue = await page.evaluate(() => window.dizo.readClipboard());
+  await page.locator('.form__disclosure').click();
+  await page.waitForTimeout(400);
+  const allowSwitch = page.getByRole('switch', { name: /Allow HTTP|Разрешить HTTP/i });
+  await allowSwitch.click();
+  uiFlow.allowHttpChecked = await allowSwitch.getAttribute('aria-checked');
+  await page.locator('#sub-url').locator('xpath=ancestor::div[contains(@class,"form")]').locator('button.btn--primary').click();
+  await page.waitForSelector('#sub-url', { state: 'detached', timeout: 20_000 });
+  uiFlow.sheetClosed = true;
+  await page.waitForTimeout(500);
+  const b = await page.evaluate(() => window.dizo.bootstrap());
+  uiFlow.serversAfterUiAdd = b.servers.length;
+  uiFlow.subscriptionsAfterUiAdd = b.subscriptions.length;
+} catch (e) {
+  uiFlow.error = String(e && e.stack ? e.stack : e);
+}
 
 const ui = await page.evaluate(async (localBase) => {
   const bridge = window.dizo;
@@ -217,6 +249,6 @@ const ui = await page.evaluate(async (localBase) => {
   return out;
 }, localBase);
 
-console.log(JSON.stringify({ ...result, ui, mainStdout, mainStderr }, null, 2));
+console.log(JSON.stringify({ ...result, uiFlow, ui, mainStdout, mainStderr }, null, 2));
 await app.close();
 server.close();
