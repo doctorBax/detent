@@ -42,6 +42,14 @@ const formatSize = (bytes, lang) =>
 const BRAND_ICON = (asset, cls = 'brand-icon', size = 30) =>
   `<img class="${cls}" src="${asset('icon-256.png')}" alt="" width="${size}" height="${size}" decoding="async">`;
 
+/** Interactive orb button: same idle/active (:D ↔ :\) cross-fade as the About screen button in the app. */
+const orbButton = (asset, ui, cls = '') => `<button class="orb-btn${cls ? ` ${cls}` : ''}" type="button" data-orb-toggle data-orb="active" aria-pressed="true" aria-label="${esc(ui.orbOn)}" title="${esc(ui.orbHint)}" data-orb-on="${esc(ui.orbOn)}" data-orb-off="${esc(ui.orbOff)}">
+          <img class="orb-btn__orb orb-btn__orb--idle" src="${asset('orb-sphere-idle.webp')}" width="512" height="512" alt="" draggable="false">
+          <img class="orb-btn__orb orb-btn__orb--active" src="${asset('orb-sphere-active.webp')}" width="512" height="512" alt="" draggable="false">
+          <img class="orb-btn__label orb-btn__label--idle" src="${asset('orb-label-idle.webp')}" width="512" height="512" alt="" draggable="false">
+          <img class="orb-btn__label orb-btn__label--active" src="${asset('orb-label-active.webp')}" width="512" height="512" alt="" draggable="false">
+        </button>`;
+
 /** One logical shot, two pre-rendered files: light/dark pairs swapped purely with CSS. */
 function themedShot(asset, base, alt, { kind = 'phone', eager = false } = {}) {
   const phone = kind === 'phone';
@@ -161,12 +169,7 @@ ${body}
   <div class="wrap footer-grid">
     <div class="footer-brand">
       <div class="brand footer-brand__brand">
-        <button class="brand-orb" type="button" data-orb-toggle data-orb="active" aria-pressed="true" aria-label="${esc(ui.orbOn)}" title="${esc(ui.orbHint)}" data-orb-on="${esc(ui.orbOn)}" data-orb-off="${esc(ui.orbOff)}">
-          <img class="brand-orb__orb brand-orb__orb--idle" src="${asset('orb-sphere-idle.webp')}" width="512" height="512" alt="" draggable="false">
-          <img class="brand-orb__orb brand-orb__orb--active" src="${asset('orb-sphere-active.webp')}" width="512" height="512" alt="" draggable="false">
-          <img class="brand-orb__label brand-orb__label--idle" src="${asset('orb-label-idle.webp')}" width="512" height="512" alt="" draggable="false">
-          <img class="brand-orb__label brand-orb__label--active" src="${asset('orb-label-active.webp')}" width="512" height="512" alt="" draggable="false">
-        </button>
+        ${orbButton(asset, ui, 'orb-btn--footer')}
         <a class="brand-word" href="index.html">dizo</a>
       </div>
       <p>${esc(c.footer.brandText)}</p>
@@ -216,7 +219,7 @@ function downloadSection(c, lang) {
         <p class="section-lead">${d.lead}${fnRef(c, 3, '***', true)}</p>
       </div>
       <div class="download-side">
-        <div class="orb-mark">${BRAND_ICON(asset, 'orb-icon', 84)}</div>
+        <div class="orb-mark">${orbButton(asset, c.ui, 'orb-btn--download')}</div>
         <p class="download-meta">${esc(meta)}</p>
       </div>
     </header>
