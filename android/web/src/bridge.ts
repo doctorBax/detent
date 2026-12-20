@@ -594,7 +594,15 @@ export function createAndroidBridge(): DetentBridge {
     // Android has no /proc-based process lookup; per-app rules are not part of v1.
     if (cfg.route) cfg.route.find_process = false;
     // libbox builds the tun from the platform VpnService (openTun) and ignores interface_name.
-    if (Array.isArray(cfg.inbounds)) for (const ib of cfg.inbounds) if (ib && ib.type === 'tun') delete ib.interface_name;
+    // 9000 MTU on Android VpnService makes apps emit oversized UDP/QUIC datagrams that get dropped
+    // upstream; standard 1500 keeps QUIC inside the tunnel healthy.
+    if (Array.isArray(cfg.inbounds)) {
+      for (const ib of cfg.inbounds) {
+        if (!ib || ib.type !== 'tun') continue;
+        delete ib.interface_name;
+        ib.mtu = 1500;
+      }
+    }
     return JSON.stringify(cfg);
   }
 

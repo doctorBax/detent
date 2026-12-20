@@ -205,17 +205,6 @@ export function routePlan(
       });
     }
   }
-  if (mode === 'smart' || (mode === 'rules' && (active('quic') || showDisabled))) {
-    rules.push({
-      id: 'quic',
-      title: 'QUIC (UDP/443)',
-      detail: 'udp · порт 443',
-      target: 'block',
-      kind: 'rule',
-      ...(configurable ? { toggleKey: 'quic', enabled: toggles.quic } : {}),
-    });
-  }
-
   let finalTarget: RouteTarget = 'proxy';
   let finalDetail = 'трафик, не совпавший с правилами выше';
   if (mode === 'all') finalDetail = 'весь трафик через туннель';
@@ -326,11 +315,6 @@ function buildRouteRules(
       if (active('ruIp')) rules.push({ rule_set: ['geoip-ru'], action: 'route', outbound: DIRECT_TAG });
       if (active('ads')) rules.push({ rule_set: ['geosite-ads'], action: 'reject', method: 'default' });
     }
-  }
-  // Smart is a fixed preset: QUIC (UDP/443) is always rejected there so browsers immediately fall
-  // back to TCP; HTTP/3 over the tunnel is what produced "connection closed" / ERR_QUIC_PROTOCOL_ERROR.
-  if (mode === 'smart' || (mode === 'rules' && active('quic'))) {
-    rules.push({ network: 'udp', port: 443, action: 'reject', method: 'default' });
   }
   let finalDirect = false;
   if (mode === 'subscription') {

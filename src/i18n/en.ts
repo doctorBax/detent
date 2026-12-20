@@ -320,8 +320,6 @@ export const en: Record<DictKey, string> = {
   'rules.r.ru-ip.detail': 'rule-set: geoip-ru',
   'rules.r.ads.title': 'Ads & trackers',
   'rules.r.ads.detail': 'rule-set: geosite-ads',
-  'rules.r.quic.title': 'QUIC (UDP/443)',
-  'rules.r.quic.detail': 'udp, port 443',
   'rules.r.final.title': 'Everything else',
   'rules.r.final.detail': 'traffic not matched by the rules above',
   'rules.r.final.detailAll': 'all traffic goes through the tunnel',

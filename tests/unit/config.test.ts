@@ -206,11 +206,9 @@ describe('buildConfig', () => {
       const r = check(built.config);
       expect(r.out, `${routingMode}: ${r.out}`).toBe('');
       const cfg = built.config as any;
-      if (routingMode === 'smart' || routingMode === 'rules') {
-        expect(cfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443 && x.action === 'reject')).toBe(true);
-      } else {
-        expect(cfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443)).toBe(false);
-      }
+      // QUIC/UDP is never blocked: UDP goes through the tunnel like any other traffic.
+      expect(cfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443)).toBe(false);
+      expect(built.ruleViews.rules.some((r) => r.id === 'quic')).toBe(false);
       expect(built.ruleViews.rules.length).toBeGreaterThanOrEqual(3);
       expect(built.ruleViews.rules[built.ruleViews.rules.length - 1].kind).toBe('final');
     }
@@ -266,7 +264,7 @@ describe('buildConfig', () => {
       return built;
     };
 
-    const allOff = mk({ ruDomains: false, ruIp: false, ads: false, quic: false });
+    const allOff = mk({ ruDomains: false, ruIp: false, ads: false });
     const offCfg = allOff.config as any;
     expect(offCfg.route.rule_set).toBeUndefined();
     expect(offCfg.route.rules.some((x: any) => x.action === 'reject')).toBe(false);
@@ -275,29 +273,27 @@ describe('buildConfig', () => {
     expect(offCfg.route.final).toBe('proxy');
     expect(allOff.ruleViews.ruleSets).toHaveLength(0);
     const toggleRows = allOff.ruleViews.rules.filter((r) => r.toggleKey);
-    expect(toggleRows.map((r) => r.id)).toEqual(['ru-domains', 'ru-ip', 'ads', 'quic']);
+    expect(toggleRows.map((r) => r.id)).toEqual(['ru-domains', 'ru-ip', 'ads']);
     expect(toggleRows.every((r) => r.enabled === false)).toBe(true);
     expect(allOff.ruleViews.rules[allOff.ruleViews.rules.length - 1].kind).toBe('final');
 
-    const adsOff = mk({ ruDomains: true, ruIp: true, ads: false, quic: true });
+    const adsOff = mk({ ruDomains: true, ruIp: true, ads: false });
     const adsCfg = adsOff.config as any;
     expect(adsCfg.route.rule_set.map((rs: any) => rs.tag)).toEqual(['geosite-ru', 'geoip-ru']);
     expect(adsCfg.route.rules.some((x: any) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads'))).toBe(false);
     expect(adsCfg.route.rules.some((x: any) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ru'))).toBe(true);
-    expect(adsCfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443 && x.action === 'reject')).toBe(true);
+    expect(adsCfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443)).toBe(false);
     expect(adsOff.ruleViews.rules.find((r) => r.id === 'ads')?.enabled).toBe(false);
-    expect(adsOff.ruleViews.rules.find((r) => r.id === 'quic')?.enabled).toBe(true);
     expect(adsOff.ruleViews.rules.find((r) => r.id === 'ru-domains')?.enabled).toBe(true);
     expect(adsOff.ruleViews.ruleSets.map((rs) => rs.tag)).toEqual(['geosite-ru', 'geoip-ru']);
 
     // Smart is a fixed preset: stale toggles must not change it.
-    const smartOff = mk({ ruDomains: false, ruIp: false, ads: false, quic: false }, 'smart');
+    const smartOff = mk({ ruDomains: false, ruIp: false, ads: false }, 'smart');
     const smartCfg = smartOff.config as any;
     expect(smartCfg.route.rule_set.map((rs: any) => rs.tag)).toEqual(['geosite-ru', 'geoip-ru', 'geosite-ads']);
     expect(smartCfg.route.rules.some((x: any) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads') && x.action === 'reject')).toBe(true);
-    // Smart preset always blocks QUIC so browsers fall back to TCP, even if stale toggles say otherwise.
-    expect(smartCfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443 && x.action === 'reject')).toBe(true);
-    expect(smartOff.ruleViews.rules.some((r) => r.id === 'quic' && r.target === 'block')).toBe(true);
+    expect(smartCfg.route.rules.some((x: any) => x.network === 'udp' && x.port === 443)).toBe(false);
+    expect(smartOff.ruleViews.rules.some((r) => r.id === 'quic')).toBe(false);
     expect(smartOff.ruleViews.rules.some((r) => r.toggleKey)).toBe(false);
     expect(smartOff.ruleViews.ruleSets).toHaveLength(3);
   });

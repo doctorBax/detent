@@ -90,20 +90,18 @@ export type ConnectionMode = 'system-proxy' | 'tun';
 export type RoutingMode = 'smart' | 'all' | 'rules' | 'subscription';
 
 /** Optional rules that can be switched on/off individually in the `rules` routing mode. */
-export type RuleToggleKey = 'ruDomains' | 'ruIp' | 'ads' | 'quic';
+export type RuleToggleKey = 'ruDomains' | 'ruIp' | 'ads';
 
 export interface RuleToggles {
   ruDomains: boolean;
   ruIp: boolean;
   ads: boolean;
-  quic: boolean;
 }
 
 export const DEFAULT_RULE_TOGGLES: RuleToggles = {
   ruDomains: true,
   ruIp: true,
   ads: true,
-  quic: true,
 };
 
 export function normalizeRuleToggles(input: Partial<RuleToggles> | null | undefined): RuleToggles {
@@ -111,7 +109,6 @@ export function normalizeRuleToggles(input: Partial<RuleToggles> | null | undefi
     ruDomains: input?.ruDomains !== false,
     ruIp: input?.ruIp !== false,
     ads: input?.ads !== false,
-    quic: input?.quic !== false,
   };
 }
 

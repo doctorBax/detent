@@ -327,8 +327,6 @@ export const ru = {
   'rules.r.ru-ip.detail': 'rule-set: geoip-ru',
   'rules.r.ads.title': 'Реклама и трекеры',
   'rules.r.ads.detail': 'rule-set: geosite-ads',
-  'rules.r.quic.title': 'QUIC (UDP/443)',
-  'rules.r.quic.detail': 'udp, порт 443',
   'rules.r.final.title': 'Всё остальное',
   'rules.r.final.detail': 'трафик, не совпавший с правилами выше',
   'rules.r.final.detailAll': 'весь трафик через туннель',

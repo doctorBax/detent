@@ -522,9 +522,9 @@ try {
     await page.locator('.row-tap').filter({ hasText: 'Активные правила' }).click();
     await waitTitle('Активные правила');
     assert((await txt('.push__title')) === 'Активные правила', 'rules screen');
-    assert((await page.locator('.rule-row:not(.rule-row--plain)').count()) === 7, 'seven routing rules (smart)');
+    assert((await page.locator('.rule-row:not(.rule-row--plain)').count()) === 6, 'six routing rules (smart)');
     const ruleTitles = (await page.locator('.rule-row:not(.rule-row--plain) .rule-row__title').allInnerTexts()).map((x) => x.trim());
-    assert(ruleTitles.join('|') === 'Локальные сети|Локальные имена|Российские домены|Российские IP|Реклама и трекеры|QUIC (UDP/443)|Всё остальное', 'rule titles: ' + ruleTitles.join('|'));
+    assert(ruleTitles.join('|') === 'Локальные сети|Локальные имена|Российские домены|Российские IP|Реклама и трекеры|Всё остальное', 'rule titles: ' + ruleTitles.join('|'));
     assert(!(await page.locator('.rules-wrap').innerText()).toLowerCase().includes('приложения'), 'per-app rules section hidden on Android');
     // routing mode is switchable from the mode card: smart → all traffic → smart (via Settings row)
     assert((await page.locator('.rules-mode__value').innerText()).trim() === 'Умный', 'current routing mode is smart');
@@ -558,16 +558,16 @@ try {
     await page.waitForSelector('.menu');
     await page.locator('.menu__item').filter({ hasText: 'По правилам' }).click();
     await waitFor(async () => (await page.locator('.rules-mode__value').innerText()).trim() === 'По правилам', 'mode label → По правилам');
-    await waitFor(async () => (await page.locator('.rule-row:not(.rule-row--plain)').count()) === 7, 'seven routing rules (rules mode)');
-    assert((await page.locator('.rule-row .switch').count()) === 4, 'four rule switches');
+    await waitFor(async () => (await page.locator('.rule-row:not(.rule-row--plain)').count()) === 6, 'six routing rules (rules mode)');
+    assert((await page.locator('.rule-row .switch').count()) === 3, 'three rule switches');
     assert((await page.locator('.rules-hint').count()) === 1, 'rules toggle hint shown');
-    assert((await page.locator('.rule-row .switch[aria-checked="true"]').count()) === 4, 'all rule switches on by default');
+    assert((await page.locator('.rule-row .switch[aria-checked="true"]').count()) === 3, 'all rule switches on by default');
     await page.locator('.rule-row').filter({ hasText: 'Реклама и трекеры' }).locator('.switch').click();
     await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.rulesConfig))?.ads === false, 'rulesConfig.ads persisted false');
     await waitFor(async () => (await page.locator('.rule-row--off').count()) === 1, 'disabled rule row dimmed');
     const activeRuleSets = (await page.locator('.rule-row--plain .rule-row__title').allInnerTexts()).map((s) => s.trim());
     assert(activeRuleSets.includes('geosite-ru') && activeRuleSets.includes('geoip-ru') && !activeRuleSets.includes('geosite-ads'), 'active rule sets exclude disabled ads: ' + activeRuleSets.join('|'));
-    assert((await page.locator('.rule-row .switch[aria-checked="true"]').count()) === 3, 'three rule switches remain on');
+    assert((await page.locator('.rule-row .switch[aria-checked="true"]').count()) === 2, 'two rule switches remain on');
     await page.locator('.rule-row').filter({ hasText: 'Реклама и трекеры' }).locator('.switch').click();
     await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.rulesConfig))?.ads === true, 'rulesConfig.ads restored true');
     await waitFor(async () => (await page.locator('.rule-row--off').count()) === 0, 'no dimmed rows');
@@ -687,7 +687,8 @@ try {
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'reconnected (smart)');
     const cfgSmartLive = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
     assert(Array.isArray(cfgSmartLive.route.rule_set) && cfgSmartLive.route.rule_set.length === 3, 'smart config restored with rule sets');
-    assert(cfgSmartLive.route.rules.some((x) => x.network === 'udp' && x.port === 443 && x.action === 'reject'), 'smart config blocks QUIC (UDP/443)');
+    assert(!cfgSmartLive.route.rules.some((x) => x.network === 'udp' && x.port === 443), 'smart config does not block QUIC/UDP');
+    assert(cfgSmartLive.inbounds[0].mtu === 1500, 'android tun uses standard 1500 MTU');
     // per-rule switches in rules mode reload the running tunnel config too
     await tab(2).click();
     await page.waitForSelector('.settings__title');
@@ -697,17 +698,17 @@ try {
     await waitFor(async () => (await routingOption(2).getAttribute('aria-checked')) === 'true', 'rules mode checked');
     const cfgRulesLive = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
     assert(Array.isArray(cfgRulesLive.route.rule_set) && cfgRulesLive.route.rule_set.length === 3, 'rules config has 3 rule sets');
-    assert(cfgRulesLive.route.rules.some((x) => x.network === 'udp' && x.port === 443 && x.action === 'reject'), 'rules config blocks QUIC');
+    assert(!cfgRulesLive.route.rules.some((x) => x.network === 'udp' && x.port === 443), 'rules config does not block QUIC/UDP');
     await page.locator('.row-tap').filter({ hasText: 'Активные правила' }).click();
     await page.waitForSelector('.push__title');
-    await waitFor(async () => (await page.locator('.rule-row .switch').count()) === 4, 'four rule switches live');
-    await page.locator('.rule-row').filter({ hasText: 'QUIC (UDP/443)' }).locator('.switch').click();
+    await waitFor(async () => (await page.locator('.rule-row .switch').count()) === 3, 'three rule switches live');
+    await page.locator('.rule-row').filter({ hasText: 'Реклама и трекеры' }).locator('.switch').click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 4, 'vpnStart on rule toggle');
-    const cfgNoQuic = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
-    assert(!cfgNoQuic.route.rules.some((x) => x.network === 'udp' && x.port === 443 && x.action === 'reject'), 'QUIC rule removed after toggle off');
-    assert(cfgNoQuic.route.rule_set.length === 3, 'rule sets kept when only QUIC is off');
-    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.rulesConfig))?.quic === false, 'rulesConfig.quic persisted false');
-    await page.locator('.rule-row').filter({ hasText: 'QUIC (UDP/443)' }).locator('.switch').click();
+    const cfgNoAds = await page.evaluate(() => window.__test.vpnStarts[window.__test.vpnStarts.length - 1].config);
+    assert(!cfgNoAds.route.rules.some((x) => Array.isArray(x.rule_set) && x.rule_set.includes('geosite-ads')), 'ads rule removed after toggle off');
+    assert(cfgNoAds.route.rule_set.length === 2, 'rule sets shrink when ads is off');
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('detent.android.v1')).settings.rulesConfig))?.ads === false, 'rulesConfig.ads persisted false');
+    await page.locator('.rule-row').filter({ hasText: 'Реклама и трекеры' }).locator('.switch').click();
     await waitFor(async () => (await page.evaluate(() => window.__test.vpnStarts.length)) === startsBefore + 5, 'vpnStart on rule toggle back');
     await click('.push__back');
     await waitTitle('Маршрутизация');
