@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type {
+  AppChoice,
   AppInfo,
   AppSettings,
   Bootstrap,
@@ -50,6 +51,10 @@ export interface ControllerOptions {
   appVersion: string;
   pickSavePath: (defaultName: string) => Promise<string | null>;
   pickOpenPath: () => Promise<string | null>;
+  /** Running processes with icons for the per-app routing picker (desktop). */
+  listAppChoices?: () => Promise<AppChoice[]>;
+  /** Pick an executable file with its icon for a per-app routing rule (desktop). */
+  pickExecutable?: () => Promise<AppChoice | null>;
   openExternal: (url: string) => void;
   setAutoStart: (on: boolean) => void;
   isElevated: () => boolean;
@@ -404,6 +409,10 @@ export class AppController extends EventEmitter implements EngineHost {
         }
         case 'getRules':
           return { ok: true, data: this.getRules() };
+        case 'listAppChoices':
+          return { ok: true, data: (await this.opts.listAppChoices?.()) ?? [] };
+        case 'pickExecutable':
+          return { ok: true, data: (await this.opts.pickExecutable?.()) ?? null };
         case 'exportData':
           return await this.exportData();
         case 'importData':

@@ -203,6 +203,9 @@ export function Menu({
   onClose,
   align = 'start',
   closing,
+  width,
+  placement = 'below',
+  triggerRef,
 }: {
   x: number;
   y: number;
@@ -210,6 +213,9 @@ export function Menu({
   onClose: () => void;
   align?: 'start' | 'end';
   closing?: boolean;
+  width?: number;
+  placement?: 'below' | 'above';
+  triggerRef?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y, visibility: 'hidden' as 'hidden' | 'visible', origin: '0 0' });
@@ -222,21 +228,25 @@ export function Menu({
     const pad = 8;
     let left = align === 'end' ? x - rw : x;
     let top = y;
-    let flipped = false;
-    if (left + rw > window.innerWidth - pad) left = window.innerWidth - rw - pad;
-    if (left < pad) left = pad;
-    if (top + rh > window.innerHeight - pad) {
+    let flipped = placement === 'above';
+    if (placement === 'above') {
+      top = y - rh;
+    } else if (top + rh > window.innerHeight - pad) {
       top = y - rh; // flip above anchor
       flipped = true;
     }
+    if (left + rw > window.innerWidth - pad) left = window.innerWidth - rw - pad;
+    if (left < pad) left = pad;
     if (top < pad) top = pad;
     const origin = `${align === 'end' ? '100%' : '0%'} ${flipped ? '100%' : '0%'}`;
     setPos({ left, top, visibility: 'visible', origin });
-  }, [x, y, align]);
+  }, [x, y, align, width, placement]);
 
   useEffect(() => {
     if (closing) return;
     const onDown = (e: PointerEvent) => {
+      // Let the trigger's own click toggle the menu instead of closing it on pointerdown and reopening.
+      if (triggerRef?.current && triggerRef.current.contains(e.target as Node)) return;
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -253,14 +263,20 @@ export function Menu({
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('resize', onBlur);
     };
-  }, [onClose, closing]);
+  }, [onClose, closing, triggerRef]);
 
   return createPortal(
     <div
       ref={ref}
       className={classNames('menu', closing && 'menu--closing')}
       role="menu"
-      style={{ left: pos.left, top: pos.top, visibility: pos.visibility, transformOrigin: pos.origin }}
+      style={{
+        left: pos.left,
+        top: pos.top,
+        visibility: pos.visibility,
+        transformOrigin: pos.origin,
+        ...(width ? { width, minWidth: width, maxWidth: width } : {}),
+      }}
     >
       {items.map((it, i) => (
         <div key={i}>
@@ -292,6 +308,9 @@ export interface MenuSpec {
   y: number;
   items: MenuItem[];
   align?: 'start' | 'end';
+  width?: number;
+  placement?: 'below' | 'above';
+  triggerRef?: RefObject<HTMLElement | null>;
 }
 
 /** Keeps the menu mounted for its 130 ms exit animation. */
@@ -313,7 +332,19 @@ export function MenuHost({ menu, onClose }: { menu: MenuSpec | null; onClose: ()
     return () => window.clearTimeout(t);
   }, [menu, shown]);
   if (!shown) return null;
-  return <Menu x={shown.x} y={shown.y} items={shown.items} align={shown.align} onClose={onClose} closing={closing} />;
+  return (
+    <Menu
+      x={shown.x}
+      y={shown.y}
+      items={shown.items}
+      align={shown.align}
+      onClose={onClose}
+      closing={closing}
+      width={shown.width}
+      placement={shown.placement}
+      triggerRef={shown.triggerRef}
+    />
+  );
 }
 
 /* ---------- Confirm dialog ---------- */

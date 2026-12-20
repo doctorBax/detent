@@ -1,6 +1,6 @@
 // Electron main process: protocol, single instance, window, tray, IPC, power events, lifecycle.
 import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, shell, Tray, ipcMain } from 'electron';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,7 +9,7 @@ import { curlFetch } from './net/curl-fetch';
 import { netRequestFetch } from './net/net-request-fetch';
 import { trayIconName } from './tray-state';
 import { installTrayMenuGuard } from './tray-guard';
-import type { AppSettings, RendererCommand, TunnelSnapshot } from '../shared/types';
+import type { AppChoice, AppSettings, RendererCommand, TunnelSnapshot } from '../shared/types';
 
 const APP_ID = 'com.dizo.app';
 const AUTO_ARGS = ['--autostart', '--minimized'];
@@ -177,6 +177,107 @@ function phaseLabelRu(s: TunnelSnapshot): string {
   }
 }
 
+// ---- per-app routing picker: running processes + file icons (desktop) ----
+function execFileText(cmd: string, args: string[], timeout = 6000): Promise<string> {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { windowsHide: true, timeout, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
+      resolve(err ? '' : String(stdout ?? ''));
+    });
+  });
+}
+
+async function fileIconDataUrl(filePath: string): Promise<string | null> {
+  if (!filePath) return null;
+  try {
+    const img = await app.getFileIcon(filePath, { size: 'normal' });
+    if (img.isEmpty()) return null;
+    const url = img.toDataURL();
+    return url.length <= 120000 ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+let processChoicesCache: { at: number; items: AppChoice[] } | null = null;
+
+async function listProcessChoices(): Promise<AppChoice[]> {
+  if (processChoicesCache && Date.now() - processChoicesCache.at < 10_000) return processChoicesCache.items;
+  const raw: { name?: string; path?: string }[] = [];
+  if (process.platform === 'win32') {
+    const ps = [
+      "$ErrorActionPreference='SilentlyContinue'",
+      "$items = Get-Process | ForEach-Object { try { $p = $_.Path } catch { $p = $null }; if ($p) { [pscustomobject]@{ name = [System.IO.Path]::GetFileName($p); path = $p } } } | Sort-Object name -Unique",
+      "if ($null -eq $items) { '[]' } elseif ($items -is [System.Array]) { ConvertTo-Json -InputObject $items -Compress } else { ConvertTo-Json -InputObject @($items) -Compress }",
+    ].join('; ');
+    const out = await execFileText('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps]);
+    try {
+      const parsed = JSON.parse(out || '[]');
+      if (Array.isArray(parsed)) raw.push(...parsed);
+      else if (parsed && typeof parsed === 'object') raw.push(parsed);
+    } catch {
+      /* empty list */
+    }
+  } else {
+    const out = await execFileText('/bin/ps', ['-axo', 'comm=']);
+    for (const line of out.split(/\r?\n/)) {
+      const p = line.trim();
+      if (p) raw.push({ path: p });
+    }
+  }
+  const seen = new Map<string, { name: string; path: string }>();
+  for (const e of raw) {
+    const filePath = typeof e.path === 'string' ? e.path : '';
+    const name = (e.name ? String(e.name) : path.basename(filePath)).trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    if (/^dizo(\.exe)?$/i.test(name)) continue;
+    seen.set(key, { name, path: filePath });
+  }
+  const sorted = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  const items: AppChoice[] = new Array(sorted.length);
+  for (let i = 0; i < sorted.length; i += 8) {
+    await Promise.all(
+      sorted.slice(i, i + 8).map(async (e, j) => {
+        items[i + j] = {
+          id: e.name,
+          name: e.name,
+          label: e.name,
+          path: e.path || null,
+          icon: e.path ? await fileIconDataUrl(e.path) : null,
+        };
+      }),
+    );
+  }
+  processChoicesCache = { at: Date.now(), items };
+  return items;
+}
+
+async function pickExecutableChoice(): Promise<AppChoice | null> {
+  const opts: Electron.OpenDialogOptions = {
+    title: 'Выбрать исполняемый файл',
+    properties: ['openFile'],
+    filters:
+      process.platform === 'win32'
+        ? [
+            { name: 'Исполняемые файлы', extensions: ['exe', 'com', 'bat', 'cmd'] },
+            { name: 'Все файлы', extensions: ['*'] },
+          ]
+        : process.platform === 'darwin'
+          ? [
+              { name: 'Приложения', extensions: ['app'] },
+              { name: 'Все файлы', extensions: ['*'] },
+            ]
+          : undefined,
+  };
+  const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+  if (r.canceled || !r.filePaths[0]) return null;
+  const p = r.filePaths[0];
+  let name = path.basename(p);
+  if (name.toLowerCase().endsWith('.app')) name = name.slice(0, -4);
+  return { id: name, name, label: name, path: p, icon: await fileIconDataUrl(p) };
+}
+
 async function bootstrapApp(): Promise<void> {
   await app.whenReady();
 
@@ -230,6 +331,8 @@ async function bootstrapApp(): Promise<void> {
       const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
       return r.canceled || !r.filePath ? null : r.filePath;
     },
+    listAppChoices: listProcessChoices,
+    pickExecutable: pickExecutableChoice,
     pickOpenPath: async () => {
       const opts: Electron.OpenDialogOptions = {
         title: 'Dizo',

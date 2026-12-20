@@ -73,6 +73,8 @@ export interface BuildOptions {
   subscriptions?: Subscription[] | null;
   /** Reject IPv6 traffic in the tunnel (used on Android where the tun advertises IPv6 but the server may be IPv4-only). */
   blockIpv6?: boolean;
+  /** Match app rules by process_name (desktop) or package_name (Android). */
+  appRuleKind?: 'process' | 'package';
 }
 
 export interface BuiltConfig {
@@ -174,6 +176,7 @@ interface CompileOptions {
   includeRuleSets?: boolean;
   includeDisabled?: boolean;
   appRules?: AppRule[] | null;
+  appRuleKind?: 'process' | 'package';
   customRules?: CustomRouteRule[] | null;
   subscriptionRules?: SubRouteRule[] | null;
   blockIpv6?: boolean;
@@ -245,11 +248,18 @@ function compileRoute(mode: RoutingMode, rawToggles: Partial<RuleToggles> | null
     { id: 'local-domains', title: 'Локальные имена', detail: 'lan · local · localhost · home.arpa', target: 'direct', kind: 'rule' },
   );
 
-  // Per-application rules (desktop: matched by process name via find_process).
+  // Per-application rules: process_name via find_process on desktop, package_name on Android.
+  const appKind = opts.appRuleKind === 'package' ? 'package' : 'process';
   for (const ar of normalizeAppRules(opts.appRules ?? []).filter((r) => r.enabled)) {
-    const matcher = { process_name: [ar.process] };
+    const matcher = appKind === 'package' ? { package_name: [ar.process] } : { process_name: [ar.process] };
     rules.push(actionRule(matcher, ar.target));
-    views.push({ id: `app-${ar.id}`, title: ar.process, detail: 'приложение · по имени процесса', target: ar.target, kind: 'app' });
+    views.push({
+      id: `app-${ar.id}`,
+      title: ar.label || ar.process,
+      detail: appKind === 'package' ? 'приложение · по имени пакета' : 'приложение · по имени процесса',
+      target: ar.target,
+      kind: 'app',
+    });
   }
 
   // Custom rules: domain-based matchers run before the built-in presets so explicit user choices
@@ -402,12 +412,19 @@ function compileRoute(mode: RoutingMode, rawToggles: Partial<RuleToggles> | null
 export function routePlan(
   mode: RoutingMode,
   rawToggles?: Partial<RuleToggles> | null,
-  opts: { includeDisabled?: boolean; appRules?: AppRule[] | null; customRules?: CustomRouteRule[] | null; subscriptionRules?: SubRouteRule[] | null } = {},
+  opts: {
+    includeDisabled?: boolean;
+    appRules?: AppRule[] | null;
+    appRuleKind?: 'process' | 'package';
+    customRules?: CustomRouteRule[] | null;
+    subscriptionRules?: SubRouteRule[] | null;
+  } = {},
 ): { rules: RuleView[]; ruleSets: RuleSetDef[]; finalDirect: boolean } {
   const compiled = compileRoute(mode, rawToggles, {
     includeRuleSets: true,
     includeDisabled: opts.includeDisabled,
     appRules: opts.appRules,
+    appRuleKind: opts.appRuleKind,
     customRules: opts.customRules,
     subscriptionRules: opts.subscriptionRules,
   });
@@ -421,11 +438,13 @@ export function describeRules(
   appRules?: AppRule[] | null,
   subscriptionRules?: SubRouteRule[] | null,
   customRules?: CustomRouteRule[] | null,
+  appRuleKind?: 'process' | 'package',
 ): RulesView {
   const compiled = compileRoute(mode, rawToggles, {
     includeRuleSets,
     includeDisabled: true,
     appRules,
+    appRuleKind,
     customRules,
     subscriptionRules,
   });
@@ -548,6 +567,7 @@ export function buildConfig(opts: BuildOptions): BuiltConfig {
     includeRuleSets,
     includeDisabled: false,
     appRules,
+    appRuleKind: opts.appRuleKind,
     customRules,
     subscriptionRules: subRules,
     blockIpv6,
@@ -616,7 +636,7 @@ export function buildConfig(opts: BuildOptions): BuiltConfig {
     config,
     tagByServerId,
     serverIdByTag,
-    ruleViews: describeRules(opts.settings.routingMode, includeRuleSets, opts.settings.rulesConfig, appRules, subRules, customRules),
+    ruleViews: describeRules(opts.settings.routingMode, includeRuleSets, opts.settings.rulesConfig, appRules, subRules, customRules, opts.appRuleKind),
     endpointServerIds,
   };
 }

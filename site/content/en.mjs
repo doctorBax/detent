@@ -145,7 +145,7 @@ export default {
           title: 'Settings without digging',
           lead: 'Sections follow what you are trying to do: connection, routing, appearance, app, data and diagnostics. Close at hand are the things that affect the connection every day.',
           points: [
-            { title: 'Four routing modes', body: 'Smart, all traffic, by rules and from subscription. On Windows, per-app rules by process name.' },
+            { title: 'Four routing modes', body: 'Smart, all traffic, by rules and from subscription. Apps on desktop are picked from running processes or a file; on Android from the installed app list.' },
             { title: 'Automatic failover', body: 'If the current server stops responding, Dizo moves to the next one. When the internet drops, the server stays put and the app waits for the network.' },
             { title: 'Kill switch and reconnect', body: 'Block direct traffic in TUN mode when the tunnel drops, and reconnect automatically after a network change.' },
             { title: 'Updates', body: 'New version check under About and automatic subscription refresh.' },
@@ -284,6 +284,8 @@ export default {
 <h3>Custom rules and DNS</h3>
 <p>On the Active rules screen you can add custom rules: domain, domain with subdomains, keyword, IP or subnet, port or port range, application, GeoSite category or GeoIP country — routed through the tunnel, direct or blocked. They are checked before the built-in lists. Local networks and names always go direct, and ads are blocked before Russian domains bypass the tunnel.</p>
 <p>DNS is split: local names and direct domains (Russian ones and your direct rules) use the system resolver, everything else uses DoH <span class="mono">1.1.1.1</span> through the tunnel. Before IP rules the core resolves the domain, so GeoIP rules work for domain connections too.</p>
+<p>Under Apps on desktop you can pick a running process with its icon or an executable; on Android you pick an installed app (name and icon) to send it direct or blocked. Android updates are downloaded and installed right from About.</p>
+<p>Under Apps on desktop you can pick a running process with its icon or an executable; on Android you pick an installed app (name and icon) to send it direct or blocked. Android updates are downloaded and installed right from About.</p>
 <p>Changing the mode or rules while connected restarts the core so the changes apply immediately.</p>`,
       },
       {

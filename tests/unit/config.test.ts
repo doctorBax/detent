@@ -676,3 +676,51 @@ describe('routing pipeline', () => {
     ]);
   });
 });
+
+describe('android package app rules', () => {
+  it('compiles app rules to package_name and passes sing-box check', () => {
+    const appRules = [
+      { id: 'p1', process: 'org.telegram.messenger', label: 'Telegram', target: 'direct' as const, enabled: true, icon: 'data:image/png;base64,AAAA' },
+      { id: 'p2', process: 'com.example.bank', label: 'Мой Банк', target: 'block' as const, enabled: true },
+      { id: 'p3', process: 'com.example.off', label: 'Off', target: 'direct' as const, enabled: false },
+    ];
+    const built = buildConfig({
+      servers: makeServers(),
+      settings: { routingMode: 'smart', connectionMode: 'tun', appRules },
+      mode: 'tunnel',
+      proxyPort: 0,
+      clashPort: 19390,
+      clashSecret: 'secret',
+      cachePath: path.join(os.tmpdir(), 'dizo-android-apps.db'),
+      logLevel: 'warn',
+      defaultServerId: 'a1',
+      includeRuleSets: false,
+      blockIpv6: true,
+      appRuleKind: 'package',
+    });
+    const r = check(built.config);
+    expect(r.out, r.out).toBe('');
+    const cfg = built.config as any;
+    expect(cfg.route.rules).toContainEqual({ package_name: ['org.telegram.messenger'], action: 'route', outbound: 'direct' });
+    expect(cfg.route.rules).toContainEqual({ package_name: ['com.example.bank'], action: 'reject', method: 'default' });
+    expect(cfg.route.rules.some((x: any) => Array.isArray(x.process_name))).toBe(false);
+    expect(cfg.route.rules.some((x: any) => Array.isArray(x.package_name) && x.package_name.includes('com.example.off'))).toBe(false);
+    expect(cfg.route.find_process).toBe(true);
+    const appViews = built.ruleViews.rules.filter((x) => x.kind === 'app');
+    expect(appViews.map((x) => `${x.title}:${x.target}`)).toEqual(['Telegram:direct', 'Мой Банк:block']);
+    // Process-name mode stays the default for desktop.
+    const desktop = buildConfig({
+      servers: makeServers(),
+      settings: { routingMode: 'smart', connectionMode: 'tun', appRules },
+      mode: 'tunnel',
+      proxyPort: 0,
+      clashPort: 19391,
+      clashSecret: 'secret',
+      cachePath: null,
+      logLevel: 'warn',
+      defaultServerId: 'a1',
+      includeRuleSets: false,
+    });
+    expect((desktop.config as any).route.rules).toContainEqual({ process_name: ['org.telegram.messenger'], action: 'route', outbound: 'direct' });
+  });
+});

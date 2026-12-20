@@ -691,6 +691,32 @@
   background: var(--sheet-bg);
   color: var(--text);
 }
+.field__box--select .field__select-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  padding: 12px 0;
+  min-height: 45px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.field__select-btn svg {
+  flex: none;
+}
+.field__select-value {
+  min-width: 0;
+}
 .file-drop {
   display: flex;
   flex-direction: column;
@@ -1393,6 +1419,80 @@
 }
 .app-add .btn--block {
   height: 36px;
+}
+.app-add__row {
+  display: flex;
+  gap: 8px;
+}
+.app-add__row .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.app-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  display: block;
+  object-fit: contain;
+  background: var(--surface-2);
+  padding: 2px;
+}
+.app-icon--fallback {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-2);
+}
+.app-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -6px;
+  padding-bottom: 8px;
+}
+.app-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease);
+}
+.app-choice:hover {
+  background: var(--surface-hover);
+}
+.app-choice:active {
+  background: var(--surface-press);
+  transform: scale(0.99);
+}
+.app-choice__label {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-picker-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 0;
 }
 .app-del {
   width: 32px;

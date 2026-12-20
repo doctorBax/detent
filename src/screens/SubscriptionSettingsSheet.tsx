@@ -3,7 +3,9 @@ import type { Subscription, UaPreset } from '@shared/types';
 import { Icon } from '../components/Icon';
 import { Sheet, usePresence } from '../components/overlays';
 import { PasteButton } from '../components/PasteButton';
+import { SelectField } from '../components/SelectField';
 import { Spinner, Switch } from '../components/ui';
+import { UA_PRESET_OPTIONS } from './AddServerSheet';
 import { useI18n } from '../i18n';
 import { errorText } from '../lib/errors';
 import { store } from '../state/store';
@@ -104,15 +106,13 @@ function SubSettingsForm({ sub, onClose }: { sub: Subscription; onClose: () => v
               {t('add.uaPreset')}
             </label>
             <div className="field__box field__box--select">
-              <select id="sub-edit-ua" value={preset} onChange={(e) => setPreset(e.target.value as UaPreset)}>
-                <option value="dizo">{t('add.ua.dizo')}</option>
-                <option value="happ">{t('add.ua.happ')}</option>
-                <option value="incy">{t('add.ua.incy')}</option>
-                <option value="v2rayn">{t('add.ua.v2rayn')}</option>
-                <option value="clash">{t('add.ua.clash')}</option>
-                <option value="custom">{t('add.ua.custom')}</option>
-              </select>
-              <Icon name="chevron-down" size={15} stroke={2} className="dim3" />
+              <SelectField<UaPreset>
+                id="sub-edit-ua"
+                value={preset}
+                onChange={setPreset}
+                options={UA_PRESET_OPTIONS(t)}
+                ariaLabel={t('add.uaPreset')}
+              />
             </div>
           </div>
           {preset === 'custom' && (

@@ -215,12 +215,27 @@ export function normalizeAccent(input: unknown, legacyGreenAccent?: unknown): Ac
 
 export type AppRuleTarget = 'proxy' | 'direct' | 'block';
 
-/** Per-application routing rule (matched by process name on desktop). */
+/** Per-application routing rule (process name on desktop, package name on Android). */
 export interface AppRule {
   id: string;
   process: string;
   target: AppRuleTarget;
   enabled: boolean;
+  /** Human app name shown in the UI (Android label; desktop may omit). */
+  label?: string | null;
+  /** Small data-URL icon captured from the process/app list for display in the rules list. */
+  icon?: string | null;
+}
+
+/** Entry returned by the process/app picker (running processes on desktop, installed apps on Android). */
+export interface AppChoice {
+  id: string;
+  /** Process basename (desktop) or Android package name. */
+  name: string;
+  /** Display name (Android app label; defaults to name). */
+  label?: string | null;
+  icon?: string | null;
+  path?: string | null;
 }
 
 /** Normalize process name: basename only, trimmed, bounded length. */
@@ -245,7 +260,21 @@ export function normalizeAppRules(input: unknown): AppRule[] {
     if (r.target !== 'proxy' && r.target !== 'direct' && r.target !== 'block') continue;
     seen.add(key);
     const id = typeof r.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(r.id) ? r.id : `app${out.length}`;
-    out.push({ id, process, target: r.target, enabled: r.enabled !== false });
+    const label = typeof r.label === 'string' && r.label.trim() ? r.label.trim().slice(0, 120) : null;
+    const icon =
+      typeof r.icon === 'string' &&
+      r.icon.length <= 120000 &&
+      /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(r.icon)
+        ? r.icon
+        : null;
+    out.push({
+      id,
+      process,
+      target: r.target,
+      enabled: r.enabled !== false,
+      ...(label ? { label } : {}),
+      ...(icon ? { icon } : {}),
+    });
     if (out.length >= 100) break;
   }
   return out;
@@ -565,6 +594,8 @@ export type RendererCommand =
   | { type: 'closeAllConnections' }
   | { type: 'getLogs' }
   | { type: 'getRules' }
+  | { type: 'listAppChoices' }
+  | { type: 'pickExecutable' }
   | { type: 'exportData' }
   | { type: 'importData' }
   | { type: 'openExternal'; url: string }

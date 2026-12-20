@@ -3,6 +3,7 @@ import type { ImportResult, UaPreset } from '@shared/types';
 import { Icon } from '../components/Icon';
 import { Sheet, usePresence } from '../components/overlays';
 import { PasteButton } from '../components/PasteButton';
+import { SelectField } from '../components/SelectField';
 import { Segmented, Spinner, Switch } from '../components/ui';
 import { useI18n } from '../i18n';
 import { errorText } from '../lib/errors';
@@ -10,6 +11,13 @@ import { isAndroid } from '../lib/platform';
 import { store, useStore } from '../state/store';
 
 type Tab = 'sub' | 'links' | 'file' | 'manual';
+
+export function UA_PRESET_OPTIONS(t: ReturnType<typeof useI18n>['t']): { value: UaPreset; label: string }[] {
+  return (['dizo', 'happ', 'incy', 'v2rayn', 'clash', 'custom'] as UaPreset[]).map((value) => ({
+    value,
+    label: t(`add.ua.${value}` as never),
+  }));
+}
 
 const TAB_HINTS: Record<Tab, 'add.hintSub' | 'add.hintLinks' | 'add.hintFile' | 'add.hintManual'> = {
   sub: 'add.hintSub',
@@ -216,15 +224,13 @@ function SubForm() {
                     {t('add.uaPreset')}
                   </label>
                   <div className="field__box field__box--select">
-                    <select id="sub-ua" value={preset} onChange={(e) => setPreset(e.target.value as UaPreset)}>
-                      <option value="dizo">{t('add.ua.dizo')}</option>
-                      <option value="happ">{t('add.ua.happ')}</option>
-                      <option value="incy">{t('add.ua.incy')}</option>
-                      <option value="v2rayn">{t('add.ua.v2rayn')}</option>
-                      <option value="clash">{t('add.ua.clash')}</option>
-                      <option value="custom">{t('add.ua.custom')}</option>
-                    </select>
-                    <Icon name="chevron-down" size={15} stroke={2} className="dim3" />
+                    <SelectField<UaPreset>
+                      id="sub-ua"
+                      value={preset}
+                      onChange={setPreset}
+                      options={UA_PRESET_OPTIONS(t)}
+                      ariaLabel={t('add.uaPreset')}
+                    />
                   </div>
                 </div>
                 {preset === 'custom' && (

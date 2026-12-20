@@ -87,6 +87,8 @@ interface DizoNative {
   networkStatus?(): boolean;
   probeStart(id: string, configJson: string, clashPort: number, secret: string, targetsJson: string): void;
   reportError?(url: string, json: string): void;
+  listApps?(): string;
+  installUpdate?(url: string): void;
   exitApp(): void;
 }
 
@@ -380,6 +382,14 @@ export function createAndroidBridge(): DizoBridge {
         window.clearTimeout(timer);
         resolve(r);
       });
+      // HttpURLConnection negotiates gzip itself and transparently decodes it — but only when the
+      // caller does not set Accept-Encoding. Passing Happ's explicit `accept-encoding: gzip`
+      // through yields raw gzip bytes, which the parser cannot read ("unrecognised line").
+      const safeHeaders: Record<string, string> = {};
+      for (const [k, v] of Object.entries(headers)) {
+        if (k.toLowerCase() === 'accept-encoding') continue;
+        safeHeaders[k] = v;
+      }
       try {
         if (method === 'DELETE') {
           if (typeof Native.httpDelete !== 'function') {
@@ -388,9 +398,9 @@ export function createAndroidBridge(): DizoBridge {
             resolve({ id, error: 'delete unsupported' });
             return;
           }
-          Native.httpDelete(id, url, JSON.stringify(headers), timeoutMs);
+          Native.httpDelete(id, url, JSON.stringify(safeHeaders), timeoutMs);
         } else {
-          Native.httpFetch(id, url, JSON.stringify(headers), timeoutMs);
+          Native.httpFetch(id, url, JSON.stringify(safeHeaders), timeoutMs);
         }
       } catch (e) {
         pendingHttp.delete(id);
@@ -564,7 +574,13 @@ export function createAndroidBridge(): DizoBridge {
         ? pickSubscriptionRules(selectedServer()?.id ?? settings.lastServerId ?? null, servers, subscriptions)
         : null;
     // Keep disabled rules in the list in "rules" mode so the UI can show their switches.
-    const plan = routePlan(mode, settings.rulesConfig, { includeDisabled: true, subscriptionRules: subRules, customRules: settings.customRules });
+    const plan = routePlan(mode, settings.rulesConfig, {
+      includeDisabled: true,
+      subscriptionRules: subRules,
+      customRules: settings.customRules,
+      appRules: settings.appRules,
+      appRuleKind: 'package',
+    });
     return {
       mode,
       modeLabel: ROUTING_LABELS[mode] ?? mode,
@@ -645,7 +661,13 @@ export function createAndroidBridge(): DizoBridge {
     const visible = visibleServers();
     const built = buildConfig({
       servers: visible,
-      settings: { routingMode: settings.routingMode, connectionMode: 'tun', rulesConfig: settings.rulesConfig, customRules: settings.customRules },
+      settings: {
+        routingMode: settings.routingMode,
+        connectionMode: 'tun',
+        rulesConfig: settings.rulesConfig,
+        customRules: settings.customRules,
+        appRules: settings.appRules,
+      },
       subscriptions,
       mode: 'tunnel',
       proxyPort: 0,
@@ -658,11 +680,10 @@ export function createAndroidBridge(): DizoBridge {
       // The Android tun advertises IPv6, but VPN servers are commonly IPv4-only; reject IPv6
       // inside the tunnel so apps fall back to IPv4 instead of hanging/closing connections.
       blockIpv6: true,
+      appRuleKind: 'package',
     });
     const cfg = built.config as Record<string, any>;
     if (cfg.dns) cfg.dns.strategy = 'ipv4_only';
-    // Android has no /proc-based process lookup; per-app rules are not part of v1.
-    if (cfg.route) cfg.route.find_process = false;
     // libbox builds the tun from the platform VpnService (openTun) and ignores interface_name.
     // 9000 MTU on Android VpnService makes apps emit oversized UDP/QUIC datagrams that get dropped
     // upstream; standard 1500 keeps QUIC inside the tunnel healthy.
@@ -1837,6 +1858,12 @@ export function createAndroidBridge(): DizoBridge {
       emitPing();
       return;
     }
+    if (type === 'update') {
+      const st = typeof p.status === 'string' ? p.status : '';
+      if (st === 'error') logApp('error', `update: ${typeof p.error === 'string' ? p.error : 'failed'}`);
+      else if (st) logApp('info', `update: ${st}`);
+      return;
+    }
     if (type === 'probeDone') {
       if (p.id === probeRunId) {
         probing = false;
@@ -1919,6 +1946,7 @@ export function createAndroidBridge(): DizoBridge {
         (k) => next.rulesConfig[k] !== prev.rulesConfig[k],
       );
     const killSwitchChanged = next.killSwitch !== prev.killSwitch;
+    const appsChanged = JSON.stringify(next.appRules) !== JSON.stringify(prev.appRules);
     settings = next;
     syncNotificationServer();
     if (next.failover && !prev.failover) {
@@ -1932,7 +1960,7 @@ export function createAndroidBridge(): DizoBridge {
     save();
     emitData();
     emitSnapshot();
-    if ((routingChanged || rulesChanged || killSwitchChanged) && desired && isActive()) {
+    if ((routingChanged || rulesChanged || killSwitchChanged || appsChanged) && desired && isActive()) {
       connect(selectedServer()?.id, { switchReason: 'reconnect' });
     }
     return { ok: true };
@@ -2127,6 +2155,20 @@ export function createAndroidBridge(): DizoBridge {
           return { ok: true, data: logs.slice(-400) };
         case 'getRules':
           return { ok: true, data: rulesView() };
+        case 'listAppChoices': {
+          try {
+            const raw = Native?.listApps?.();
+            const arr = raw ? (JSON.parse(raw) as { name?: string; label?: string; icon?: string }[]) : [];
+            const data = (Array.isArray(arr) ? arr : [])
+              .filter((a) => typeof a?.name === 'string' && a.name)
+              .map((a) => ({ id: a.name as string, name: a.name as string, label: a.label || (a.name as string), icon: a.icon || null }));
+            return { ok: true, data };
+          } catch (e) {
+            return { ok: false, error: e instanceof Error ? e.message : String(e) };
+          }
+        }
+        case 'pickExecutable':
+          return { ok: true, data: null };
         case 'exportData':
           return exportBackup();
         case 'importData':
@@ -2156,7 +2198,8 @@ export function createAndroidBridge(): DizoBridge {
             return { ok: false, error: 'bad_update_url' };
           }
           try {
-            Native?.openUrl?.(cmd.url);
+            if (typeof Native?.installUpdate === 'function') Native.installUpdate(cmd.url);
+            else Native?.openUrl?.(cmd.url);
           } catch (e) {
             return { ok: false, error: e instanceof Error ? e.message : String(e) };
           }

@@ -531,6 +531,28 @@ export function createMockBridge(): DizoBridge {
         }
         case 'getRules':
           return { ok: true, data: RULES };
+        case 'listAppChoices': {
+          const icon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+          return {
+            ok: true,
+            data: ['chrome.exe', 'steam.exe', 'Telegram.exe', 'Discord.exe', 'qbittorrent.exe'].map((name) => ({
+              id: name,
+              name,
+              label: name,
+              icon,
+            })),
+          };
+        }
+        case 'pickExecutable':
+          return {
+            ok: true,
+            data: {
+              id: 'notepad.exe',
+              name: 'notepad.exe',
+              label: 'notepad.exe',
+              icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+            },
+          };
         case 'exportData': {
           const blob = new Blob([JSON.stringify({ servers, subscriptions, settings }, null, 2)], { type: 'application/json' });
           const a = document.createElement('a');

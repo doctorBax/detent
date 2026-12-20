@@ -5,7 +5,13 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.util.Base64;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -23,14 +29,22 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -63,6 +77,9 @@ public class MainActivity extends Activity implements Events.Sink {
     private final Set<Network> upstreamNetworks = new HashSet<>();
     private volatile Network currentNetwork;
     private boolean networkFirst = true;
+    private volatile String appsListCache = null;
+    private volatile String pendingUpdateUrl = null;
+    private volatile boolean updateDownloading = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -141,6 +158,16 @@ public class MainActivity extends Activity implements Events.Sink {
     @Override
     protected void onResume() {
         super.onResume();
+        // Returning from the "install unknown apps" settings screen: continue the pending update.
+        final String pending = pendingUpdateUrl;
+        if (pending != null) {
+            pendingUpdateUrl = null;
+            if (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) {
+                downloadAndInstallApk(pending);
+            } else {
+                emitUpdateEvent("permission_denied", null);
+            }
+        }
         // The WebView can be frozen while the app is in the background and miss network/VPN events;
         // let the bridge re-check the live state when the user returns to the app.
         WebView w = webView;
@@ -457,6 +484,9 @@ public class MainActivity extends Activity implements Events.Sink {
                 while (keys.hasNext()) {
                     String k = keys.next();
                     String v = h.optString(k, "");
+                    // Let HttpURLConnection send its own Accept-Encoding and decode gzip/deflate
+                    // transparently; an explicit header disables that and returns raw compressed bytes.
+                    if (k == null || k.equalsIgnoreCase("accept-encoding")) continue;
                     if (!v.isEmpty()) c.setRequestProperty(k, v);
                 }
                 int status = c.getResponseCode();
@@ -495,6 +525,167 @@ public class MainActivity extends Activity implements Events.Sink {
             }
             Events.emit("http", res);
         }, "dizo-http").start();
+    }
+
+    private static Bitmap iconToBitmap(Drawable d, int size) {
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        try {
+            d.setBounds(0, 0, size, size);
+            d.draw(c);
+        } catch (Throwable ignored) {
+            /* leave transparent */
+        }
+        return bmp;
+    }
+
+    /** Launcher apps with their user-visible names and icons for the per-app routing picker. */
+    private String listAppsJson() {
+        String cached = appsListCache;
+        if (cached != null) return cached;
+        JSONArray arr = new JSONArray();
+        try {
+            final PackageManager pm = getPackageManager();
+            Intent intent = new Intent(Intent.ACTION_MAIN, null);
+            intent.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> apps = new ArrayList<>(pm.queryIntentActivities(intent, 0));
+            final Collator collator = Collator.getInstance(Locale.getDefault());
+            Collections.sort(apps, new Comparator<ResolveInfo>() {
+                @Override
+                public int compare(ResolveInfo a, ResolveInfo b) {
+                    CharSequence la = a.loadLabel(pm);
+                    CharSequence lb = b.loadLabel(pm);
+                    return collator.compare(String.valueOf(la), String.valueOf(lb));
+                }
+            });
+            String self = getPackageName();
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            for (ResolveInfo ri : apps) {
+                if (ri.activityInfo == null) continue;
+                String pkg = ri.activityInfo.packageName;
+                if (pkg == null || pkg.equals(self) || !seen.add(pkg)) continue;
+                JSONObject o = new JSONObject();
+                o.put("name", pkg);
+                o.put("label", String.valueOf(ri.loadLabel(pm)));
+                try {
+                    Drawable icon = ri.loadIcon(pm);
+                    Bitmap bmp = iconToBitmap(icon, 72);
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, bos);
+                    bmp.recycle();
+                    o.put("icon", "data:image/png;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP));
+                } catch (Throwable ignored) {
+                    o.put("icon", "");
+                }
+                arr.put(o);
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "listApps", e);
+        }
+        String json = arr.toString();
+        appsListCache = json;
+        return json;
+    }
+
+    private void emitUpdateEvent(String status, String error) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("status", status);
+            if (error != null) o.put("error", error);
+            Events.emit("update", o);
+        } catch (Throwable ignored) {
+            /* ignore */
+        }
+    }
+
+    /** Check install permission; ask for it in Settings if needed, otherwise download the APK. */
+    private void startUpdateFlow(final String url) {
+        if (url == null || !url.startsWith("https://")) {
+            emitUpdateEvent("error", "bad_update_url");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            pendingUpdateUrl = url;
+            try {
+                Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        android.net.Uri.parse("package:" + getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                emitUpdateEvent("permission", null);
+            } catch (Throwable e) {
+                pendingUpdateUrl = null;
+                emitUpdateEvent("error", String.valueOf(e.getMessage()));
+            }
+            return;
+        }
+        downloadAndInstallApk(url);
+    }
+
+    private void downloadAndInstallApk(final String url) {
+        if (updateDownloading) {
+            emitUpdateEvent("already_downloading", null);
+            return;
+        }
+        updateDownloading = true;
+        emitUpdateEvent("downloading", null);
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            InputStream in = null;
+            FileOutputStream out = null;
+            try {
+                File dest = new File(getCacheDir(), "update.apk");
+                File tmp = new File(getCacheDir(), "update.apk.part");
+                if (tmp.exists()) tmp.delete();
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("User-Agent", "Dizo-Updater");
+                c.setRequestProperty("Accept", "application/octet-stream");
+                int status = c.getResponseCode();
+                if (status < 200 || status >= 300) throw new IOException("HTTP " + status);
+                in = c.getInputStream();
+                out = new FileOutputStream(tmp);
+                byte[] buf = new byte[65536];
+                int n;
+                long total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > 300L * 1024 * 1024) throw new IOException("APK too large");
+                    out.write(buf, 0, n);
+                }
+                out.close();
+                out = null;
+                in.close();
+                in = null;
+                if (tmp.length() < 1024) throw new IOException("empty APK");
+                if (dest.exists()) dest.delete();
+                if (!tmp.renameTo(dest)) throw new IOException("rename failed");
+                emitUpdateEvent("downloaded", null);
+                runOnUiThread(() -> launchInstaller(dest));
+            } catch (Throwable e) {
+                if (out != null) try { out.close(); } catch (Throwable ignored) {}
+                if (in != null) try { in.close(); } catch (Throwable ignored) {}
+                emitUpdateEvent("error", e.getMessage() != null ? e.getMessage() : e.toString());
+            } finally {
+                if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+                updateDownloading = false;
+            }
+        }, "dizo-update").start();
+    }
+
+    private void launchInstaller(File apk) {
+        try {
+            android.net.Uri uri = ApkProvider.uriFor();
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.setClipData(ClipData.newRawUri("update.apk", uri));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            emitUpdateEvent("installer", null);
+        } catch (Throwable e) {
+            emitUpdateEvent("error", e.getMessage() != null ? e.getMessage() : e.toString());
+        }
     }
 
     private static String readBody(InputStream is) throws Exception {
@@ -553,6 +744,16 @@ public class MainActivity extends Activity implements Events.Sink {
         @JavascriptInterface
         public void httpDelete(String id, String url, String headersJson, int timeoutMs) {
             httpFetchAsync(id, url, headersJson, "DELETE", timeoutMs);
+        }
+
+        @JavascriptInterface
+        public String listApps() {
+            return listAppsJson();
+        }
+
+        @JavascriptInterface
+        public void installUpdate(final String url) {
+            runOnUiThread(() -> startUpdateFlow(url));
         }
 
         @JavascriptInterface

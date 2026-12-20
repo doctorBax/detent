@@ -84,7 +84,7 @@ const INIT_CONNS = [makeConn('c1', 'example.org', 443, 'tcp', 2048, 1024), makeC
 const MOCK_INIT = `
 (() => {
   const test = {
-    httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false, serverNames: [],
+    httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false, serverNames: [], updateInstalls: [],
     connections: ${JSON.stringify(INIT_CONNS)}, downloadTotal: 1073741824, uploadTotal: 52428800,
     themes: [], openUrls: [], exited: false,
     info: { version: '0.1.16', coreVersion: '1.14.9', filesDir: '/data/user/0/com.dizo.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
@@ -106,6 +106,15 @@ const MOCK_INIT = `
         if (test.healthFail) { setTimeout(() => emit('http', { id, error: 'timeout' }), 10); return; }
         test.httpCalls.push({ id, url, headers, timeoutMs, kind: 'health' });
         emit('http', { id, status: 204, headers: {}, body: '' });
+        return;
+      }
+      if (url.includes('api.github.com/repos/doctorBax/dizo/releases/latest')) {
+        test.httpCalls.push({ id, url, headers, timeoutMs, kind: 'update' });
+        emit('http', { id, status: 200, headers: {}, body: JSON.stringify({
+          tag_name: 'v9.9.9',
+          html_url: 'https://github.com/doctorBax/dizo/releases/tag/v9.9.9',
+          assets: [{ name: 'Dizo-android-9.9.9.apk', browser_download_url: 'https://github.com/doctorBax/dizo/releases/download/v9.9.9/Dizo-android-9.9.9.apk', size: 123456 }],
+        }) });
         return;
       }
       test.httpCalls.push({ id, url, headers, timeoutMs, kind: 'sub' });
@@ -140,6 +149,13 @@ const MOCK_INIT = `
       targets.targets.forEach((t, i) => setTimeout(() => emit('probe', { id, tag: t.tag, serverId: t.id, ms: 40 + i * 80 }), 25 + i * step));
       setTimeout(() => emit('probeDone', { id }), 25 + targets.targets.length * step + 20);
     },
+    listApps() {
+      return JSON.stringify([
+        { name: 'org.telegram.messenger', label: 'Telegram', icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' },
+        { name: 'com.example.bank', label: 'Мой Банк', icon: '' },
+      ]);
+    },
+    installUpdate(url) { test.updateInstalls.push(url); },
     exitApp() { test.exited = true; },
   };
 })();`;
@@ -223,6 +239,7 @@ try {
     const call = await page.evaluate(() => window.__test.httpCalls.find((c) => c.kind === 'sub'));
     assert(call.url === 'https://sub.example/sub', `normalized url: ${call.url}`);
     assert(/^Happ\/4\.11\.2\/Windows\/Dizo\/0\.1\.16\//.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
+    assert(!Object.keys(call.headers).some((k) => k.toLowerCase() === 'accept-encoding'), 'accept-encoding left to HttpURLConnection for transparent gzip');
     assert(typeof call.headers['x-hwid'] === 'string' && call.headers['x-hwid'].length === 16, 'hwid header sent');
     assert((await txt('.sub-head__name')) === 'Моя подписка', 'title from profile-title base64');
     const meta = await txt('.sub-head__usage-text');
@@ -273,7 +290,7 @@ try {
     const cfg = vs.config;
     assert(cfg.inbounds.length === 1 && cfg.inbounds[0].type === 'tun', 'tun inbound');
     assert(cfg.inbounds[0].interface_name === undefined, 'interface_name stripped for Android');
-    assert(cfg.route.find_process === false, 'find_process disabled');
+    assert(cfg.route.find_process === true, 'find_process enabled for package_name app rules');
     assert(cfg.route.final === 'proxy', 'route final proxy');
     assert(cfg.route.auto_detect_interface === true, 'auto_detect_interface');
     assert(cfg.dns.servers.some((s) => s.tag === 'dns-remote' && s.type === 'https'), 'remote DoH dns');
@@ -415,14 +432,14 @@ try {
     await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.autoReconnect)) === true, 'autoReconnect restored true');
     await back();
     await page.waitForSelector('.settings__title');
-    // Routing section: four mode rows, active check, no Applications row on Android
+    // Routing section: four mode rows, active check, Applications row is available on Android too
     await openSection('Маршрутизация');
     assert((await txt('.push__title')) === 'Маршрутизация', 'routing section open');
     assert((await page.locator('.row-tap[role="radio"]').count()) === 4, 'four routing modes');
     const modeLabels = (await page.locator('.row-tap[role="radio"] .row-tap__label').allInnerTexts()).map((s) => s.split('\n')[0].trim());
     assert(modeLabels.join('|') === 'Умный|Весь трафик|По правилам|Из подписки', 'routing mode labels: ' + modeLabels.join('|'));
     assert((await routingOption(0).getAttribute('aria-checked')) === 'true', 'smart checked by default');
-    assert(!(await txt('.settings-push')).includes('Приложения'), 'Applications row hidden on Android');
+    assert((await txt('.settings-push')).includes('Приложения'), 'Applications row available on Android');
     await back();
     await page.waitForSelector('.settings__title');
     // Appearance section: theme, accent palette, placement, language
@@ -939,6 +956,50 @@ try {
     await click('.push__back');
     await page.waitForSelector('.home__inner--empty');
     assert((await txt('.empty__title')) === 'Нет серверов', 'empty Home');
+  });
+
+  await step('15. Android app picker (name + icon, direct/block) and auto update installer handoff', async () => {
+    await tab(2).click();
+    await page.waitForSelector('.settings__title');
+    await openSection('Маршрутизация');
+    await page.locator('.row-tap').filter({ hasText: 'Приложения' }).first().click();
+    await waitTitle('Приложения');
+    const targets = (await page.locator('.app-add .segmented__item').allInnerTexts()).map((s) => s.trim());
+    assert(targets.join('|') === 'Напрямую|Блок', 'phone app targets are direct/block: ' + targets.join('|'));
+    assert((await page.locator('.app-add input').count()) === 0, 'no manual process input on phone');
+    await page.locator('.app-add .btn').filter({ hasText: 'Выбрать приложение' }).click();
+    await page.waitForSelector('.sheet .app-choice');
+    const labels = (await page.locator('.sheet .app-choice__label').allInnerTexts()).map((s) => s.trim());
+    assert(labels.join('|') === 'Telegram|Мой Банк', 'installed app labels (not package names): ' + labels.join('|'));
+    assert(!(await page.locator('.sheet').innerText()).includes('org.telegram.messenger'), 'package name not shown in picker');
+    const iconTags = await page.locator('.sheet .app-choice').evaluateAll((els) => els.map((e) => (e.querySelector('img.app-icon') ? 'img' : 'fallback')));
+    assert(iconTags.includes('img') && iconTags.includes('fallback'), 'picker shows app icons with fallback: ' + iconTags.join(','));
+    await page.locator('.sheet .app-choice').filter({ hasText: 'Telegram' }).click();
+    await waitFor(async () => (await page.locator('.sheet').count()) === 0, 'picker closed');
+    await waitFor(async () => (await page.locator('.rule-row').count()) === 1, 'app rule row added');
+    const rowText = (await page.locator('.rule-row').first().innerText()).trim();
+    assert(rowText.includes('Telegram') && !rowText.includes('org.telegram.messenger'), 'rule row shows app label: ' + rowText);
+    assert((await page.locator('.rule-row img.app-icon').count()) === 1, 'rule row shows app icon');
+    const stored1 = await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.appRules);
+    assert(stored1.length === 1 && stored1[0].process === 'org.telegram.messenger' && stored1[0].label === 'Telegram' && stored1[0].target === 'direct', 'app rule stored as package + direct: ' + JSON.stringify(stored1));
+    assert(typeof stored1[0].icon === 'string' && stored1[0].icon.startsWith('data:image/png;base64,'), 'app icon stored with rule');
+    await page.locator('.rule-row .rule-target').click();
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.appRules[0].target)) === 'block', 'target cycles to block');
+    await page.locator('.rule-row .rule-target').click();
+    await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('dizo.android.v1')).settings.appRules[0].target)) === 'direct', 'target cycles back to direct');
+    await click('.push__back');
+    await waitTitle('Маршрутизация');
+    await back();
+    await page.waitForSelector('.settings__title');
+    await page.locator('.settings .row-tap').filter({ hasText: 'О программе' }).first().click();
+    await waitTitle('О программе');
+    await page.locator('.row-tap').filter({ hasText: 'Проверить обновления' }).click();
+    await waitFor(async () => (await page.evaluate(() => window.__test.updateInstalls.length)) === 1, 'native update installer triggered');
+    const updUrl = await page.evaluate(() => window.__test.updateInstalls[0]);
+    assert(updUrl === 'https://github.com/doctorBax/dizo/releases/download/v9.9.9/Dizo-android-9.9.9.apk', 'update APK URL handed to native: ' + updUrl);
+    await waitFor(async () => (await page.locator('.toast').filter({ hasText: 'Скачиваем обновление' }).count()) === 1, 'downloading toast shown');
+    await back();
+    await page.waitForSelector('.settings__title');
   });
 
   assert(pageErrors.length === 0, `page errors: ${pageErrors.join(' || ')}`);

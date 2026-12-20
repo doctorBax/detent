@@ -140,7 +140,6 @@ export function SettingsRouting() {
   const { t } = useI18n();
   const settings = useStore((s) => s.settings);
   const appInfo = useStore((s) => s.appInfo);
-  const android = isAndroid();
 
   const open = (p: Pushed) => store.push(p);
 
@@ -178,16 +177,14 @@ export function SettingsRouting() {
           </div>
           <Icon name="chevron-right" size={17} className="row-tap__chev" />
         </button>
-        {!android && (
-          <button type="button" className="row-tap" onClick={() => open('apps')}>
-            <Icon name="list" size={18} className="dim" />
-            <div className="row-tap__label">
-              {t('apps.title')}
-              <div className="row-tap__hint">{t('apps.hintShort')}</div>
-            </div>
-            <Icon name="chevron-right" size={17} className="row-tap__chev" />
-          </button>
-        )}
+        <button type="button" className="row-tap" onClick={() => open('apps')}>
+          <Icon name="list" size={18} className="dim" />
+          <div className="row-tap__label">
+            {t('apps.title')}
+            <div className="row-tap__hint">{t('apps.hintShort')}</div>
+          </div>
+          <Icon name="chevron-right" size={17} className="row-tap__chev" />
+        </button>
       </div>
 
       <div className="settings__footer"><span>Dizo</span><span>sing-box</span><span>MIT</span></div>
@@ -440,6 +437,11 @@ export function SettingsAbout() {
     }
     if (!info.available) {
       store.toast(t('update.latest', { version: info.current }));
+      return;
+    }
+    // Android: one tap downloads the APK, asks for install permission if needed and opens the system installer.
+    if (isAndroid()) {
+      void installUpdate(info);
       return;
     }
     store.askConfirm({

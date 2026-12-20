@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../components/Icon';
 import { RoutingModeMenu } from '../components/RoutingModeMenu';
+import { SelectField } from '../components/SelectField';
 import { Segmented, Switch } from '../components/ui';
 import { useI18n } from '../i18n';
 import { applyRoutingMode } from '../lib/tunPrompt';
@@ -133,17 +134,12 @@ export function RulesScreen() {
           <div className="card rules-list">
             <div className="app-add">
               <div className="field__box field__box--select">
-                <select
-                  aria-label={t('rules.customKindLabel')}
+                <SelectField<CustomRouteRule['kind']>
                   value={newKind}
-                  onChange={(e) => setNewKind(e.target.value as CustomRouteRule['kind'])}
-                >
-                  {CUSTOM_RULE_KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {loc(`rules.kind.${k}`, k)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setNewKind}
+                  options={CUSTOM_RULE_KINDS.map((k) => ({ value: k, label: loc(`rules.kind.${k}`, k) }))}
+                  ariaLabel={t('rules.customKindLabel')}
+                />
               </div>
               <div className="field__box">
                 <input
