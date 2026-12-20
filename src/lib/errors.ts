@@ -13,8 +13,8 @@ export function errorText(t: TFunc, raw: string | null | undefined): string {
   if (s === 'Поддерживаются только http(s)-ссылки') return t('err.e.onlyHttp');
   if (s.startsWith('Ссылка без TLS запрещена')) return t('err.e.httpsRequired');
   if (s === 'Таймаут соединения') return t('err.e.timeout');
-  let m = s.match(/^Сеть недоступна: (.*)$/);
-  if (m) return t('err.e.network', { err: m[1] });
+  let m = s.match(/^Сеть недоступна:\s*([\s\S]+)$/);
+  if (m) return t('err.e.network', { err: m[1].replace(/\s+/g, ' ').trim() });
   m = s.match(/^HTTP (\d+)$/);
   if (m) return t('err.e.http', { code: m[1] });
   if (s === 'Ответ слишком большой') return t('err.e.tooBig');

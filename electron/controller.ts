@@ -633,6 +633,7 @@ export class AppController extends EventEmitter implements EngineHost {
   private async editSubscription(id: string, patch: EditSubscriptionInput): Promise<CommandResult> {
     const sub = this.store.dataRef.subscriptions.find((s) => s.id === id);
     if (!sub) return { ok: false, error: 'Подписка не найдена' };
+    const hadError = !!sub.lastError;
     let refresh = false;
     const nextAllowHttp = patch.allowInsecureHttp !== undefined ? !!patch.allowInsecureHttp : sub.allowInsecureHttp;
     if (patch.url !== undefined) {
@@ -675,7 +676,15 @@ export class AppController extends EventEmitter implements EngineHost {
     sub.lastError = null;
     this.store.saveNow();
     this.broadcastDataNow();
-    if (refresh) return await this.updateSubscription(id);
+    if (refresh || hadError) {
+      // If a previous refresh for this subscription is still running (it may be using the old
+      // URL/headers), wait for it to finish so the edited settings are actually fetched again.
+      const deadline = Date.now() + 90_000;
+      while (this.updating.has(id) && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return await this.updateSubscription(id);
+    }
     return { ok: true };
   }
 

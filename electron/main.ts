@@ -6,6 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AppController } from './controller';
 import { curlFetch } from './net/curl-fetch';
+import { netRequestFetch } from './net/net-request-fetch';
 import { trayIconName } from './tray-state';
 import { installTrayMenuGuard } from './tray-guard';
 import type { AppSettings, RendererCommand, TunnelSnapshot } from '../shared/types';
@@ -85,6 +86,54 @@ function migrateLegacyUserData(dataDir: string): void {
   }
 }
 
+/** Flatten an error plus its `cause` chain into one short line for logs and the UI. */
+function describeError(e: unknown): string {
+  const parts: string[] = [];
+  let cur: unknown = e;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    if (cur instanceof Error) {
+      const c = cur as Error & { code?: unknown; cause?: unknown };
+      if (c.message) parts.push(c.message);
+      if (typeof c.code === 'string' && c.code && !parts.includes(c.code)) parts.push(c.code);
+      cur = c.cause;
+    } else {
+      parts.push(String(cur));
+      break;
+    }
+  }
+  return ([...new Set(parts)].join(': ') || String(e)).replace(/\s+/g, ' ').trim();
+}
+
+/** A timeout signal that already fired cannot be reused by the next fallback stack: give it a fresh one. */
+function withFreshSignal(init?: RequestInit, timeoutMs = 20_000): RequestInit | undefined {
+  if (!init) return init;
+  const sig = init.signal;
+  if (sig && !sig.aborted) return init;
+  return { ...init, signal: AbortSignal.timeout(timeoutMs) };
+}
+
+/**
+ * Old Detent builds left their crash-recovery proxy marker in the Detent profile directory.
+ * Pick it up once so an old stale proxy pointing at a dead local port gets restored/cleared.
+ */
+function migrateLegacyProxyMarker(dataDir: string): void {
+  try {
+    const oldDir = path.join(app.getPath('appData'), 'Detent');
+    const src = path.join(oldDir, 'win-sysproxy.json');
+    const dst = path.join(dataDir, 'win-sysproxy.json');
+    if (!fs.existsSync(src) || fs.existsSync(dst)) return;
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.copyFileSync(src, dst);
+    try {
+      fs.unlinkSync(src);
+    } catch {
+      /* best effort */
+    }
+  } catch {
+    /* migration is best-effort and must never block startup */
+  }
+}
+
 function tl(ru: string, en: string): string {
   const s = currentSettings;
   const lang = s?.language ?? 'system';
@@ -138,6 +187,7 @@ async function bootstrapApp(): Promise<void> {
   const iconsDir = path.join(resDir, 'icons');
   const dataDir = app.getPath('userData');
   migrateLegacyUserData(dataDir);
+  migrateLegacyProxyMarker(dataDir);
   const locale = app.getLocale();
 
   // ---- app:// protocol serving the built renderer with strict CSP ----
@@ -193,26 +243,39 @@ async function bootstrapApp(): Promise<void> {
       return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
     },
     openExternal: (url) => void shell.openExternal(url),
-    // macOS: Node's fetch can fail in packaged/ad-hoc builds while Chromium's network stack works.
-    // Try Node fetch first, then retry through Electron net.fetch (system proxy/DNS aware).
+    // macOS: Node's fetch ignores the system proxy/PAC and can fail in packaged builds while
+    // Chromium's network stack works. Try Node fetch first, then Electron's ClientRequest stack
+    // (system proxy/PAC/keychain aware, with working manual redirects), then /usr/bin/curl.
     httpFetch:
       process.platform === 'darwin'
         ? async (input, init) => {
-            try {
-              return await fetch(input, init);
-            } catch (e1) {
+            const diag = process.env.DIZO_DIAG === '1';
+            let e1: unknown = null;
+            let e2: unknown = null;
+            if (!(diag && process.env.DIZO_DIAG_SKIP_NODE === '1')) {
               try {
-                return await net.fetch(input, init as RequestInit);
-              } catch (e2) {
-                try {
-                  return await curlFetch(input, init);
-                } catch (e3) {
-                  const m1 = e1 instanceof Error ? e1.message : String(e1);
-                  const m2 = e2 instanceof Error ? e2.message : String(e2);
-                  const m3 = e3 instanceof Error ? e3.message : String(e3);
-                  throw new Error(`${m1}; net.fetch: ${m2}; curl: ${m3}`);
-                }
+                return await fetch(input, init);
+              } catch (e) {
+                e1 = e;
               }
+            }
+            const netInit = withFreshSignal(init);
+            if (!(diag && process.env.DIZO_DIAG_SKIP_NET === '1')) {
+              try {
+                return await netRequestFetch(input, netInit);
+              } catch (e) {
+                e2 = e;
+              }
+            }
+            const curlInit = withFreshSignal(netInit);
+            try {
+              return await curlFetch(input, curlInit);
+            } catch (e3) {
+              const parts: string[] = [];
+              if (e1) parts.push(describeError(e1));
+              if (e2) parts.push(`net.fetch: ${describeError(e2)}`);
+              parts.push(`curl: ${describeError(e3)}`);
+              throw new Error(parts.join('; '));
             }
           }
         : undefined,

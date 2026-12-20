@@ -6,6 +6,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright-core';
 
@@ -17,6 +18,9 @@ if (!appPath) {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixture = fs.readFileSync(path.join(root, 'tests/fixtures/subscription-test.txt'), 'utf8');
 
+const fixtureGzip = zlib.gzipSync(Buffer.from(fixture, 'utf8'));
+// Raw UTF-8 bytes in a header value, as some Russian panels send for profile-title.
+const cyrillicHeader = Buffer.from('Привет', 'utf8').toString('latin1');
 const server = http.createServer((req, res) => {
   if (req.url === '/sub') {
     res.writeHead(200, {
@@ -26,8 +30,23 @@ const server = http.createServer((req, res) => {
     res.end(fixture);
     return;
   }
+  if (req.url === '/gzip') {
+    res.writeHead(200, {
+      'content-type': 'text/plain; charset=utf-8',
+      'content-encoding': 'gzip',
+      'profile-title': cyrillicHeader,
+      'subscription-userinfo': 'upload=100; download=200; total=1000; expire=1900000000',
+    });
+    res.end(fixtureGzip);
+    return;
+  }
   if (req.url === '/redir') {
     res.writeHead(302, { location: '/sub' });
+    res.end();
+    return;
+  }
+  if (req.url === '/redir-gzip') {
+    res.writeHead(301, { location: '/gzip' });
     res.end();
     return;
   }
@@ -203,35 +222,63 @@ try {
   uiFlow.error = String(e && e.stack ? e.stack : e);
 }
 
-const ui = await page.evaluate(async (localBase) => {
+const runCases = async (label, cases) =>
+  page.evaluate(
+    async ({ cases, label }) => {
+      const bridge = window.dizo;
+      const out = { bridge: !!bridge, cases: {} };
+      if (!bridge) return out;
+      for (const c of cases) {
+        try {
+          const res = await bridge.command({ type: 'addSubscription', input: c.input });
+          out.cases[`${label}:${c.name}`] = res.ok ? { ok: true, data: res.data ?? null } : { ok: false, error: res.error };
+        } catch (e) {
+          out.cases[`${label}:${c.name}`] = { threw: String(e) };
+        }
+      }
+      return out;
+    },
+    { cases, label },
+  );
+
+const makeCases = (localBase, prefix) => [
+  { name: 'local-http-allowed', input: { url: `${localBase}/sub`, name: `${prefix}Local`, allowInsecureHttp: true } },
+  { name: 'local-http-blocked', input: { url: `${localBase}/sub`, name: `${prefix}Blocked`, allowInsecureHttp: false } },
+  { name: 'local-redirect', input: { url: `${localBase}/redir`, name: `${prefix}Redir`, allowInsecureHttp: true } },
+  { name: 'local-gzip-happ', input: { url: `${localBase}/gzip`, name: `${prefix}GzipHapp`, allowInsecureHttp: true, userAgentPreset: 'happ' } },
+  { name: 'local-redirect-gzip-happ', input: { url: `${localBase}/redir-gzip`, name: `${prefix}RedirGzipHapp`, allowInsecureHttp: true, userAgentPreset: 'incy' } },
+  { name: 'public-https-fixture', input: { url: 'https://raw.githubusercontent.com/doctorBax/dizo/master/tests/fixtures/subscription-test.txt', name: `${prefix}GitHubHTTPS` } },
+  { name: 'https-html-not-sub', input: { url: 'https://example.com/', name: `${prefix}Html` } },
+  { name: 'https-self-signed', input: { url: 'https://self-signed.badssl.com/', name: `${prefix}SelfSigned` } },
+  { name: 'https-dns-fail', input: { url: 'https://does-not-exist.invalid/sub', name: `${prefix}DnsFail` } },
+];
+
+const ui = {
+  normal: await runCases('node', makeCases(localBase, 'Node')),
+};
+// Force the middle fallback (Electron ClientRequest / system-proxy-aware Chromium stack).
+await app.evaluate(() => {
+  process.env.DIZO_DIAG_SKIP_NODE = '1';
+  delete process.env.DIZO_DIAG_SKIP_NET;
+  return true;
+});
+ui.netFallback = await runCases('net', makeCases(localBase, 'Net'));
+// Force the last-resort /usr/bin/curl fallback.
+await app.evaluate(() => {
+  process.env.DIZO_DIAG_SKIP_NODE = '1';
+  process.env.DIZO_DIAG_SKIP_NET = '1';
+  return true;
+});
+ui.curlFallback = await runCases('curl', makeCases(localBase, 'Curl'));
+await app.evaluate(() => {
+  delete process.env.DIZO_DIAG_SKIP_NODE;
+  delete process.env.DIZO_DIAG_SKIP_NET;
+  return true;
+});
+
+ui.final = await page.evaluate(async () => {
   const bridge = window.dizo;
-  const out = { bridge: !!bridge };
-  if (!bridge) return out;
-  try {
-    const b = await bridge.bootstrap();
-    out.bootstrap = { version: b.appInfo?.version, platform: b.appInfo?.platform, servers: b.servers?.length ?? 0 };
-  } catch (e) {
-    out.bootstrapError = String(e);
-  }
-  const cases = [
-    { name: 'local-http-allowed', input: { url: `${localBase}/sub`, name: 'Local', allowInsecureHttp: true } },
-    { name: 'local-http-blocked', input: { url: `${localBase}/sub`, name: 'LocalBlocked', allowInsecureHttp: false } },
-    { name: 'local-redirect-allowed', input: { url: `${localBase}/redir`, name: 'LocalRedir', allowInsecureHttp: true } },
-    { name: 'public-https-fixture', input: { url: 'https://raw.githubusercontent.com/doctorBax/dizo/master/tests/fixtures/subscription-test.txt', name: 'GitHubHTTPS' } },
-    { name: 'https-html-not-sub', input: { url: 'https://example.com/', name: 'Html' } },
-    { name: 'https-self-signed', input: { url: 'https://self-signed.badssl.com/', name: 'SelfSigned' } },
-    { name: 'https-expired-cert', input: { url: 'https://expired.badssl.com/', name: 'Expired' } },
-    { name: 'https-dns-fail', input: { url: 'https://does-not-exist.invalid/sub', name: 'DnsFail' } },
-  ];
-  out.cases = {};
-  for (const c of cases) {
-    try {
-      const res = await bridge.command({ type: 'addSubscription', input: c.input });
-      out.cases[c.name] = res.ok ? { ok: true, data: res.data ?? null } : { ok: false, error: res.error };
-    } catch (e) {
-      out.cases[c.name] = { threw: String(e) };
-    }
-  }
+  const out = {};
   try {
     const b2 = await bridge.bootstrap();
     out.after = { subscriptions: b2.subscriptions?.length ?? 0, servers: b2.servers?.length ?? 0 };
@@ -241,12 +288,12 @@ const ui = await page.evaluate(async (localBase) => {
   try {
     const logs = await bridge.command({ type: 'getLogs' });
     const lines = Array.isArray(logs.data) ? logs.data : [];
-    out.appLogs = lines.filter((l) => /subscription|fetch|error/i.test(`${l.level} ${l.message ?? l.msg ?? ''}`)).slice(-30);
+    out.appLogs = lines.filter((l) => /subscription|fetch|error/i.test(`${l.level} ${l.text ?? l.message ?? l.msg ?? ''}`)).slice(-40);
   } catch (e) {
     out.logsError = String(e);
   }
   return out;
-}, localBase);
+});
 
 console.log(JSON.stringify({ ...result, uiFlow, ui, mainStdout, mainStderr }, null, 2));
 await app.close();

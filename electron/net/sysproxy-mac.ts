@@ -98,6 +98,12 @@ export function listEnabledServices(): string[] {
   return out;
 }
 
+/** macOS networksetup prints `Enabled: Yes|No`; older docs/other tools sometimes use 1/0. */
+function parseEnabled(v: string | undefined): boolean {
+  const s = (v ?? '').trim().toLowerCase();
+  return s === 'yes' || s === 'true' || s === '1' || s === 'on';
+}
+
 export function parseNetworksetupProxy(out: string): MacProxyValue {
   const fields: Record<string, string> = {};
   for (const line of out.split(/\r?\n/)) {
@@ -106,7 +112,7 @@ export function parseNetworksetupProxy(out: string): MacProxyValue {
     fields[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
   }
   return {
-    enabled: fields.enabled === '1',
+    enabled: parseEnabled(fields.enabled),
     server: fields.server ?? '',
     port: parseInt(fields.port ?? '0', 10) || 0,
   };
@@ -119,7 +125,8 @@ export function parseNetworksetupAutoProxy(out: string): MacAutoProxyValue {
     if (i <= 0) continue;
     fields[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
   }
-  return { enabled: fields.enabled === '1', url: fields.url ?? '' };
+  const url = fields.url === '(null)' ? '' : (fields.url ?? '');
+  return { enabled: parseEnabled(fields.enabled), url };
 }
 
 export function parseNetworksetupBypass(out: string): string[] {
@@ -215,8 +222,10 @@ export function isProxyPointingAtMac(hostPort: string): boolean {
     return false;
   }
   for (const name of services) {
-    const p = getProxy(name, '-getwebproxy');
-    if (p.enabled && p.server === host && p.port === port) return true;
+    for (const kind of ['-getwebproxy', '-getsecurewebproxy', '-getsocksfirewallproxy'] as const) {
+      const p = getProxy(name, kind);
+      if (p.enabled && p.server === host && p.port === port) return true;
+    }
   }
   return false;
 }

@@ -169,6 +169,12 @@ function SubForm() {
       },
     });
     setBusy(false);
+    if (!res.ok) {
+      // Keep the failure visible inside the sheet (the toast disappears after a few seconds and
+      // long network diagnostics are easy to miss there).
+      if (res.error !== 'cancelled') setError(errorText(t, res.error));
+      return;
+    }
     resultToast(res, t, () => store.closeAdd());
   };
 

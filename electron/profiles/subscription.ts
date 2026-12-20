@@ -2,7 +2,7 @@
 import { MAX_UPDATE_INTERVAL_MIN, type Subscription } from '../../shared/types';
 import type { Identity } from '../data/store';
 
-export const DIZO_VERSION = '0.1.11';
+export const DIZO_VERSION = '0.1.12';
 export const HAPP_VERSION = '4.11.2';
 export const INCY_VERSION = '4.0.1';
 const MAX_BODY = 8 * 1024 * 1024;
@@ -123,23 +123,31 @@ async function readBodyLimited(res: Response, max: number): Promise<Buffer> {
   return Buffer.concat(chunks, total);
 }
 
+const TIMEOUT_CODES = new Set(['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'ERR_CONNECTION_TIMED_OUT']);
+
 function fetchError(e: unknown): SubscriptionFetchError {
   const parts: string[] = [];
+  let timedOut = false;
   let cur: unknown = e;
   for (let depth = 0; cur && depth < 5; depth++) {
     if (cur instanceof Error) {
-      const c = cur as Error & { code?: unknown; cause?: unknown };
+      const c = cur as Error & { code?: unknown; cause?: unknown; name?: unknown };
       if (c.message) parts.push(c.message);
-      if (typeof c.code === 'string' && c.code && !parts.includes(c.code)) parts.push(c.code);
+      if (typeof c.code === 'string' && c.code) {
+        if (TIMEOUT_CODES.has(c.code)) timedOut = true;
+        if (!parts.includes(c.code)) parts.push(c.code);
+      }
+      const name = typeof c.name === 'string' ? c.name : '';
+      if (name === 'TimeoutError' || name === 'AbortError') timedOut = true;
+      if (/timed out|timeout error|curl timeout|operation was aborted/i.test(c.message ?? '')) timedOut = true;
       cur = c.cause;
     } else {
       parts.push(String(cur));
       break;
     }
   }
-  const msg = [...new Set(parts)].join(': ') || String(e);
-  const name = e && typeof e === 'object' && 'name' in e ? String((e as { name?: string }).name) : '';
-  if (name === 'TimeoutError' || name === 'AbortError' || /abort|timeout/i.test(msg)) return new SubscriptionFetchError('Таймаут соединения');
+  const msg = ([...new Set(parts)].join(': ') || String(e)).replace(/\s+/g, ' ').trim();
+  if (timedOut) return new SubscriptionFetchError('Таймаут соединения');
   return new SubscriptionFetchError(`Сеть недоступна: ${msg}`);
 }
 
@@ -153,13 +161,18 @@ export async function fetchSubscription(
   if (!norm.ok) throw new SubscriptionFetchError(norm.error);
   const headers = buildSubscriptionHeaders(sub, identity, locale);
   const origin = new URL(norm.url).origin;
+  const originUrl = new URL(origin);
+  const sameIdentityOrigin = (u: URL): boolean =>
+    u.origin === origin ||
+    // http→https on the exact same host is the same provider: keep its UA/HWID.
+    (originUrl.protocol === 'http:' && u.protocol === 'https:' && u.host === originUrl.host);
   let current = norm.url;
   let res: Response | null = null;
 
   // Manual redirect loop: every hop is re-validated (no silent https → http downgrade) and identity
   // headers are dropped when the redirect leaves the origin the user entered.
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const hopHeaders = new URL(current).origin === origin ? headers : stripIdentityHeaders(headers);
+    const hopHeaders = sameIdentityOrigin(new URL(current)) ? headers : stripIdentityHeaders(headers);
     try {
       res = await fetcher(current, {
         method: 'GET',

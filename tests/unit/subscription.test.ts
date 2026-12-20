@@ -102,6 +102,39 @@ describe('fetchSubscription redirects & header hygiene', () => {
   });
 });
 
+describe('fetchSubscription error classification', () => {
+  it('maps timeout cause chains to a timeout error', async () => {
+    const err = new Error('fetch failed', {
+      cause: Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+    });
+    const fetcher = async (): Promise<Response> => {
+      throw err;
+    };
+    await expect(fetchSubscription({ ...base, url: 'https://example.com/sub' }, identity, 'ru-RU', fetcher)).rejects.toThrow('Таймаут соединения');
+  });
+
+  it('keeps DNS errors as network errors even if the hostname contains "timeout"', async () => {
+    const err = new Error('fetch failed', {
+      cause: Object.assign(new Error('getaddrinfo ENOTFOUND timeout.example.com'), { code: 'ENOTFOUND' }),
+    });
+    const fetcher = async (): Promise<Response> => {
+      throw err;
+    };
+    await expect(fetchSubscription({ ...base, url: 'https://timeout.example.com/sub' }, identity, 'ru-RU', fetcher)).rejects.toThrow(
+      'Сеть недоступна: fetch failed: getaddrinfo ENOTFOUND timeout.example.com: ENOTFOUND',
+    );
+  });
+
+  it('flattens multiline combined errors into a single line', async () => {
+    const fetcher = async (): Promise<Response> => {
+      throw new Error('fetch failed; net.fetch: line1\nline2; curl: (60) problem\nmore details');
+    };
+    await expect(fetchSubscription({ ...base, url: 'https://example.com/sub' }, identity, 'ru-RU', fetcher)).rejects.toThrow(
+      'Сеть недоступна: fetch failed; net.fetch: line1 line2; curl: (60) problem more details',
+    );
+  });
+});
+
 describe('parseSubscriptionMeta', () => {
   it('decodes a valid base64 profile-title', () => {
     const title = Buffer.from('Моя подписка', 'utf8').toString('base64');

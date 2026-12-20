@@ -7,24 +7,6 @@ permissions:
   contents: read
 
 jobs:
-  proxyformat:
-    runs-on: macos-15
-    steps:
-      - name: Dump networksetup proxy output format
-        run: |
-          networksetup -listallnetworkservices
-          svc="$(networksetup -listallnetworkservices | sed -n '2p')"
-          echo "SERVICE=[$svc]"
-          echo "--- getwebproxy"; networksetup -getwebproxy "$svc"
-          echo "--- setwebproxy on"; networksetup -setwebproxy "$svc" 127.0.0.1 12345 || true
-          networksetup -setwebproxystate "$svc" on || true
-          echo "--- getwebproxy after on"; networksetup -getwebproxy "$svc"
-          networksetup -setwebproxystate "$svc" off || true
-          echo "--- getsecurewebproxy"; networksetup -getsecurewebproxy "$svc"
-          echo "--- getsocksfirewallproxy"; networksetup -getsocksfirewallproxy "$svc"
-          echo "--- getautoproxyurl"; networksetup -getautoproxyurl "$svc"
-          echo "--- bypass"; networksetup -getproxybypassdomains "$svc"
-          echo "--- scutil"; scutil --proxy
   diag:
     strategy:
       fail-fast: false
@@ -44,19 +26,19 @@ jobs:
 
       - run: npm ci
 
-      - name: Download Dizo 0.1.11 ${{ matrix.arch }} DMG
+      - name: Download Dizo 0.1.12 ${{ matrix.arch }} DMG
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dmg
-          gh release download v0.1.11 --repo "${{ github.repository }}" --pattern "Dizo-0.1.11-${{ matrix.arch }}.dmg" --dir dmg
+          gh release download v0.1.12 --repo "${{ github.repository }}" --pattern "Dizo-0.1.12-${{ matrix.arch }}.dmg" --dir dmg
           ls -la dmg
 
       - name: Mount and probe packaged app
         run: |
           sw_vers
           uname -a
-          hdiutil attach "dmg/Dizo-0.1.11-${{ matrix.arch }}.dmg" -nobrowse -mountpoint /tmp/dizomnt
+          hdiutil attach "dmg/Dizo-0.1.12-${{ matrix.arch }}.dmg" -nobrowse -mountpoint /tmp/dizomnt
           ls -la /tmp/dizomnt
           ditto /tmp/dizomnt/Dizo.app /tmp/DizoDiag.app
           xattr -cr /tmp/DizoDiag.app || true
