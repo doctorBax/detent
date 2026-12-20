@@ -21,9 +21,11 @@ const CHROME = [
 ].filter(Boolean).find((p) => existsSync(p));
 if (!CHROME) { console.error('Chrome not found'); process.exit(1); }
 
-// iPhone 18 Pro logical 402×874 pt @3x = 2622×1206 px. App mock renders at 402×874 with DPR 3.
+// iPhone 18 Pro logical 402×874 pt @3x = 2622×1206 px. App mock renders at 402×874 with DPR 3 and
+// safe-area padding (62 pt top for Dynamic Island, 34 pt bottom for the home indicator).
 const IPHONE18_PRO = { width: 402, height: 874, deviceScaleFactor: 3 };
-const DESKTOP = { width: 1180, height: 760, deviceScaleFactor: 2 };
+// Electron opens 1120×760 with webContents zoom 1.2 → 933×633 CSS px; 2.4× DPR yields 2240×1520.
+const DESKTOP = { width: 933, height: 633, deviceScaleFactor: 2.4 };
 const PHONE_PAGES = [
   ['home', 'phase=connected'],
   ['home-capsule', 'phase=connected&placement=thumb'],
@@ -58,19 +60,22 @@ function composeFrame(screenshotPngBase64) {
     .replace('<g id="Phone">', `<g id="Phone">${defs}${image}${covers}`);
 }
 
-async function pngToWebp(webpPage, pngBuffer, quality = 0.9) {
+async function pngToWebp(webpPage, pngBuffer, quality = 0.9, outWidth = 0) {
   const b64 = await webpPage.evaluate(
-    async ({ data, q }) => {
+    async ({ data, q, w }) => {
       const img = new Image();
       img.src = 'data:image/png;base64,' + data;
       await img.decode();
       const c = document.createElement('canvas');
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      c.getContext('2d').drawImage(img, 0, 0);
+      const scale = w && w < img.naturalWidth ? w / img.naturalWidth : 1;
+      c.width = Math.round(img.naturalWidth * scale);
+      c.height = Math.round(img.naturalHeight * scale);
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, c.width, c.height);
       return c.toDataURL('image/webp', q).split(',')[1];
     },
-    { data: pngBuffer.toString('base64'), q: quality }
+    { data: pngBuffer.toString('base64'), q: quality, w: outWidth }
   );
   return Buffer.from(b64, 'base64');
 }
@@ -81,10 +86,13 @@ const errors = [];
 const jobs = [];
 for (const [langKey, langQuery] of [['', ''], ['en-', '&lang=en']]) {
   for (const theme of ['dark', 'light']) {
-    for (const [name, query] of PHONE_PAGES) jobs.push({ kind: 'phone', outName: `${langKey}${name}-${theme}.webp`, query: `${query}&theme=${theme}${langQuery}` });
-    for (const [name, query] of DESKTOP_PAGES) jobs.push({ kind: 'desktop', outName: `${langKey}${name}-${theme}.webp`, query: `${query}&theme=${theme}${langQuery}` });
+    for (const [name, query] of PHONE_PAGES) jobs.push({ kind: 'phone', base: `${langKey}${name}-${theme}`, query: `${query}&theme=${theme}${langQuery}` });
+    for (const [name, query] of DESKTOP_PAGES) jobs.push({ kind: 'desktop', base: `${langKey}${name}-${theme}`, query: `${query}&theme=${theme}${langQuery}` });
   }
 }
+
+// iPhone safe area: 62 pt top clears the Dynamic Island, 34 pt bottom clears the home indicator.
+const SAFE_AREA_CSS = 'html{background:var(--bg)}body{padding-top:62px;padding-bottom:34px;box-sizing:border-box}.titlebar__brand{display:none!important}';
 
 rmSync(RAW, { recursive: true, force: true });
 mkdirSync(RAW, { recursive: true });
@@ -92,27 +100,32 @@ mkdirSync(RAW, { recursive: true });
 for (const job of jobs) {
   const vp = job.kind === 'phone' ? IPHONE18_PRO : DESKTOP;
   const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.deviceScaleFactor });
-  page.on('pageerror', (e) => errors.push(`${job.outName}: ${e}`));
+  page.on('pageerror', (e) => errors.push(`${job.base}: ${e}`));
   await page.goto(`${BASE}?mock=1&${job.query}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.app', { timeout: 8000 }).catch(() => {});
+  if (job.kind === 'phone') await page.addStyleTag({ content: SAFE_AREA_CSS });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(900);
   const png = await page.screenshot();
   await page.close();
 
   if (job.kind === 'phone') {
-    writeFileSync(path.join(RAW, job.outName.replace(/\.webp$/, '.png')), png);
+    writeFileSync(path.join(RAW, `${job.base}.png`), png);
     const svg = composeFrame(png.toString('base64'));
     await compositor.setContent(`<!doctype html><style>html,body{margin:0;padding:0;background:transparent}svg{display:block}</style>${svg}`);
     await compositor.waitForTimeout(120);
     const framed = await compositor.screenshot({ omitBackground: true, type: 'png' });
-    const webp = await pngToWebp(compositor, framed, 0.9);
-    writeFileSync(path.join(OUT, job.outName), webp);
-    console.log('phone ', job.outName, `${Math.round(webp.length / 1024)} KB (1206×2622 in 1320×2748 frame)`);
+    const full = await pngToWebp(compositor, framed, 0.9, 1320);
+    const small = await pngToWebp(compositor, framed, 0.9, 660);
+    writeFileSync(path.join(OUT, `${job.base}-1320.webp`), full);
+    writeFileSync(path.join(OUT, `${job.base}-660.webp`), small);
+    console.log('phone ', job.base, `${Math.round(full.length / 1024)} / ${Math.round(small.length / 1024)} KB (1206×2622 in 1320×2748 frame + 660w)`);
   } else {
-    const webp = await pngToWebp(compositor, png, 0.9);
-    writeFileSync(path.join(OUT, job.outName), webp);
-    console.log('desk  ', job.outName, `${Math.round(webp.length / 1024)} KB`);
+    const full = await pngToWebp(compositor, png, 0.9, 2240);
+    const small = await pngToWebp(compositor, png, 0.9, 1120);
+    writeFileSync(path.join(OUT, `${job.base}-2240.webp`), full);
+    writeFileSync(path.join(OUT, `${job.base}-1120.webp`), small);
+    console.log('desk  ', job.base, `${Math.round(full.length / 1024)} / ${Math.round(small.length / 1024)} KB`);
   }
 }
 if (errors.length) console.log('PAGE ERRORS:\n' + errors.slice(0, 10).join('\n'));

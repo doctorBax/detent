@@ -87,7 +87,7 @@ const MOCK_INIT = `
     httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false, serverNames: [],
     connections: ${JSON.stringify(INIT_CONNS)}, downloadTotal: 1073741824, uploadTotal: 52428800,
     themes: [], openUrls: [], exited: false,
-    info: { version: '0.1.14', coreVersion: '1.14.9', filesDir: '/data/user/0/com.dizo.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
+    info: { version: '0.1.15', coreVersion: '1.14.9', filesDir: '/data/user/0/com.dizo.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
   };
   window.__test = test;
   window.__dizoTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120, networkCooldownMs: 700, waitingRetryMs: 600 };
@@ -183,13 +183,11 @@ try {
   await page.goto(URL_BASE);
   await page.waitForSelector('.home__inner--empty');
 
-  await step('1. Android runs the desktop UI: empty Home, dry titlebar wordmark, 3 tabs', async () => {
+  await step('1. Android runs the desktop UI: empty Home, no titlebar wordmark, 3 tabs', async () => {
     assert((await txt('.empty__title')) === 'Нет серверов', 'empty title');
     const tabs = await page.locator('.tabbar__item').allInnerTexts();
     assert(tabs.map((s) => s.trim()).join('|') === 'Главная|Статистика|Настройки', `tabs: ${tabs.join('|')}`);
-    assert((await page.locator('.titlebar__brand').innerText()).trim() === 'dizo', 'titlebar brand');
-    assert((await page.locator('.titlebar__brand svg').count()) === 0 && (await page.locator('.titlebar__mark').count()) === 0, 'titlebar is dry text without the micro orb icon');
-    assert((await page.locator('.titlebar__brand').evaluate((el) => getComputedStyle(el).color)) === 'rgba(235, 235, 245, 0.62)', 'titlebar brand text colour');
+    assert((await page.locator('.titlebar__brand').count()) === 0, 'no titlebar wordmark on phones');
     assert((await page.evaluate(() => window.__dizoPlatform)) === 'android', 'platform marker set');
     assert((await page.locator('.titlebar__auto').count()) === 1, 'failover auto chip on titlebar');
     assert(await page.evaluate(() => document.documentElement.classList.contains('vt-supported')), 'View Transitions navigation active');
@@ -224,7 +222,7 @@ try {
   await step('3. subscription headers/HWID, rows, quota, probe keep-alive config/targets', async () => {
     const call = await page.evaluate(() => window.__test.httpCalls.find((c) => c.kind === 'sub'));
     assert(call.url === 'https://sub.example/sub', `normalized url: ${call.url}`);
-    assert(/^Happ\/4\.11\.2\/Windows\/Dizo\/0\.1\.14\//.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
+    assert(/^Happ\/4\.11\.2\/Windows\/Dizo\/0\.1\.15\//.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
     assert(typeof call.headers['x-hwid'] === 'string' && call.headers['x-hwid'].length === 16, 'hwid header sent');
     assert((await txt('.sub-head__name')) === 'Моя подписка', 'title from profile-title base64');
     const meta = await txt('.sub-head__usage-text');

@@ -3,7 +3,7 @@ import { MAX_UPDATE_INTERVAL_MIN, type Subscription } from '../../shared/types';
 import type { Identity } from '../data/store';
 import { parseLinks, type ParseResult } from './links';
 
-export const DIZO_VERSION = '0.1.14';
+export const DIZO_VERSION = '0.1.15';
 export const HAPP_VERSION = '4.11.2';
 export const INCY_VERSION = '4.0.1';
 const MAX_BODY = 8 * 1024 * 1024;

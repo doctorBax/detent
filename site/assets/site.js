@@ -15,15 +15,23 @@
     btn.setAttribute('title', btn.getAttribute(next === 'light' ? 'data-to-light' : 'data-to-dark') || '');
   }
 
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   var btn = document.querySelector('[data-theme-toggle]');
   if (btn) {
     btn.hidden = false;
     updateButton(btn);
-    btn.addEventListener('click', function () {
-      var next = currentTheme() === 'dark' ? 'light' : 'dark';
+    function applyTheme(next) {
       root.setAttribute('data-theme', next);
       try { localStorage.setItem('dizo-theme', next); } catch (e) {}
       updateButton(btn);
+    }
+    btn.addEventListener('click', function () {
+      var next = currentTheme() === 'dark' ? 'light' : 'dark';
+      if (document.startViewTransition && !reduceMotion.matches) {
+        document.startViewTransition(function () { applyTheme(next); });
+      } else {
+        applyTheme(next);
+      }
     });
     if (mq.addEventListener) mq.addEventListener('change', function () { updateButton(btn); });
   }

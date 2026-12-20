@@ -20,6 +20,7 @@ import { Icon, DizoMark } from './components/Icon';
 import { ConfirmHost, ToastHost } from './components/overlays';
 import { I18nProvider, resolveLang, useI18n } from './i18n';
 import { store, useStore } from './state/store';
+import { isAndroid } from './lib/platform';
 
 function useSystemDark(): boolean {
   const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -41,9 +42,11 @@ function TitleBar() {
   const autoOn = settings.failover;
   return (
     <div className="titlebar">
-      <div className="titlebar__brand">
-        <span>dizo</span>
-      </div>
+      {!isAndroid() && (
+        <div className="titlebar__brand">
+          <span>dizo</span>
+        </div>
+      )}
       <div className="titlebar__center">
         {!pushed && (
           <button

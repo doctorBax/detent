@@ -80,6 +80,15 @@ export default {
       phoneAlt: 'Dizo home screen on a phone: green orb with a timer, Connected status and ping',
     },
     demoNote: 'App interface shown with demo data; server names are placeholders',
+    footnotes: {
+      label: 'Footnotes',
+      refLabel: 'Footnote {n}',
+      items: [
+        'The app interface is shown with demo data: session time, ping and traffic are examples.',
+        'Server and subscription names in screenshots are placeholders.',
+        'Dizo does not sell subscriptions or VPN access: the app works with your own servers and subscriptions.',
+      ],
+    },
     features: {
       heading: 'What Dizo does',
       lead: 'The same interface on desktop and phone, the real sing-box core and settings you do not have to hunt for.',

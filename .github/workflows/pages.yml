@@ -7,8 +7,9 @@ on:
       - 'site/**'
       - 'LICENSE'
       - '.github/workflows/pages.yml'
-  release:
-    types: [published]
+  workflow_run:
+    workflows: ["Build macOS DMG"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:

@@ -37,7 +37,7 @@ final class LibboxInit {
         o.setDebug(false);
         o.setCrashReportSource("Dizo");
         o.setAppVersion("1");
-        o.setAppMarketingVersion("0.1.14");
+        o.setAppMarketingVersion("0.1.15");
         o.setOomKillerEnabled(false);
         o.setOomKillerDisabled(true);
         o.setOomMemoryLimit(0);

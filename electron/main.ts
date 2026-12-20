@@ -477,10 +477,10 @@ function createWindow(iconsDir: string): void {
     process.argv.includes('--autostart') ||
     (isMac && app.getLoginItemSettings().wasOpenedAtLogin === true);
   win = new BrowserWindow({
-    width: 380,
-    height: 740,
-    minWidth: 360,
-    minHeight: 620,
+    width: 1120,
+    height: 760,
+    minWidth: 420,
+    minHeight: 520,
     show: false,
     backgroundColor: '#000000',
     title: 'Dizo',
@@ -499,6 +499,15 @@ function createWindow(iconsDir: string): void {
   });
   if (isMac) installMacMenu();
   else Menu.setApplicationMenu(null);
+  // Desktop layout opens at a larger base scale (1120×760 window → 933×633 CSS px, like 120% zoom).
+  win.webContents.setZoomFactor(1.2);
+  win.webContents.on('did-finish-load', () => {
+    try {
+      win?.webContents.setZoomFactor(1.2);
+    } catch {
+      /* window may be gone */
+    }
+  });
   win.once('ready-to-show', () => {
     if (!startMinimized) win?.show();
   });

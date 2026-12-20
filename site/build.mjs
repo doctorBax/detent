@@ -43,19 +43,47 @@ const BRAND_ICON = (asset, cls = 'brand-icon', size = 30) =>
 
 /** One logical shot, two pre-rendered files: light/dark pairs swapped purely with CSS. */
 function themedShot(asset, base, alt, { kind = 'phone', eager = false } = {}) {
-  const w = kind === 'phone' ? 1320 : 2360;
-  const h = kind === 'phone' ? 2748 : 1520;
+  const phone = kind === 'phone';
+  const w = phone ? 660 : 1120;
+  const h = phone ? 1374 : 760;
+  const big = phone ? 1320 : 2240;
+  const sizes = phone ? '(max-width: 620px) 264px, 320px' : '(max-width: 760px) 92vw, 540px';
   const at = eager ? ' fetchpriority="high"' : ' decoding="async"';
-  return (
-    `<img class="shot shot--dark shot--${kind}" src="${asset(`shots/${base}-dark.webp`)}" alt="${esc(alt)}" width="${w}" height="${h}"${at}>` +
-    `<img class="shot shot--light shot--${kind}" src="${asset(`shots/${base}-light.webp`)}" alt="${esc(alt)}" width="${w}" height="${h}"${at}>`
-  );
+  const img = (theme) => {
+    const small = asset(`shots/${base}-${theme}-${w}.webp`);
+    const large = asset(`shots/${base}-${theme}-${big}.webp`);
+    return `<img class="shot shot--${theme} shot--${kind}" src="${small}" srcset="${small} ${w}w, ${large} ${big}w" sizes="${sizes}" alt="${esc(alt)}" width="${w}" height="${h}"${at}>`;
+  };
+  return img('dark') + img('light');
 }
 
 const SUN_SVG = `<svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>`;
 const MOON_SVG = `<svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z"/></svg>`;
 
 const PAGES = ['index.html', 'docs.html', 'changelog.html', 'privacy.html'];
+
+/** Footnote reference: the visible marker is *, ** or ***; screen readers get the localized label. */
+function fnRef(c, n, star, withId = false) {
+  const label = fill(c.home.footnotes.refLabel, { n });
+  return `<sup class="fn-sup"><a class="fn-ref" href="#fn-${n}"${withId ? ` id="fnref-${n}"` : ''} aria-label="${esc(label)}">${star}</a></sup>`;
+}
+
+function renderFootnotes(c) {
+  const f = c.home.footnotes;
+  const stars = ['*', '**', '***'];
+  const items = f.items
+    .map(
+      (text, i) =>
+        `<li id="fn-${i + 1}"><span class="fn-star" aria-hidden="true">${stars[i]}</span><span>${text}</span></li>`
+    )
+    .join('');
+  return `<section class="footnotes" id="footnotes" aria-labelledby="footnotes-h">
+    <div class="wrap">
+      <h2 id="footnotes-h">${esc(f.label)}</h2>
+      <ol class="footnotes-list">${items}</ol>
+    </div>
+  </section>`;
+}
 
 function relAsset(lang, file) {
   return `${lang === 'en' ? '../' : ''}assets/${file}`;
@@ -112,7 +140,7 @@ ${themeInit}
     <nav class="site-nav" aria-label="${esc(ui.navLabel)}">${navHtml}<a href="${LIVE_REPO}" rel="noopener">GitHub</a></nav>
     <div class="header-tools">
       <a class="lang-link" href="${altHref}" lang="${altLang}" hreflang="${altLang}">${altLabel}</a>
-      <button class="icon-btn theme-toggle" type="button" data-theme-toggle hidden aria-label="${esc(ui.themeToDark)}" title="${esc(ui.themeToDark)}" data-to-light="${esc(ui.themeToLight)}" data-to-dark="${esc(ui.themeToDark)}">${SUN_SVG}${MOON_SVG}</button>
+      <button class="theme-toggle" type="button" data-theme-toggle hidden aria-label="${esc(ui.themeToDark)}" title="${esc(ui.themeToDark)}" data-to-light="${esc(ui.themeToLight)}" data-to-dark="${esc(ui.themeToDark)}"><span class="theme-toggle__thumb" aria-hidden="true"></span><span class="theme-toggle__opt theme-toggle__opt--sun">${SUN_SVG}</span><span class="theme-toggle__opt theme-toggle__opt--moon">${MOON_SVG}</span></button>
     </div>
   </div>
 </header>
@@ -127,6 +155,7 @@ ${body}
     </div>
     ${footerCols}
   </div>
+  ${page === 'index.html' ? renderFootnotes(c) : ''}
   <div class="wrap footer-bottom"><p>${esc(c.footer.bottomLeft)}</p><p>${esc(c.footer.bottomRight)}</p></div>
 </footer>
 <script src="${asset('site.js')}" defer></script>
@@ -166,7 +195,7 @@ function downloadSection(c, lang) {
     <header class="section-head download-head">
       <div>
         <h2>${esc(d.heading)}</h2>
-        <p class="section-lead">${d.lead}</p>
+        <p class="section-lead">${d.lead}${fnRef(c, 3, '***', true)}</p>
       </div>
       <div class="download-side">
         <div class="orb-mark">${BRAND_ICON(asset, 'orb-icon', 84)}</div>
@@ -226,7 +255,7 @@ function renderHome(c, lang) {
         </div>
         <figure class="spotlight-media">
           <div class="${mediaClass}">${shots}</div>
-          <figcaption>${esc(h.demoNote)}</figcaption>
+          <figcaption>${fnRef(c, 1, '*')} ${fnRef(c, 2, '**')}</figcaption>
         </figure>
       </article>`;
     })
@@ -257,7 +286,7 @@ function renderHome(c, lang) {
     </div>
     <div class="hero-art">
       ${themedShot(asset, shotBase(h.hero.phoneShot), h.hero.phoneAlt, { eager: true })}
-      <p class="hero-note">${esc(h.demoNote)}</p>
+      <p class="hero-note">${fnRef(c, 1, '*', true)} ${fnRef(c, 2, '**', true)}</p>
     </div>
   </div>
 </section>
@@ -272,7 +301,7 @@ function renderHome(c, lang) {
       <h3>${esc(show.heading)}</h3>
       <p class="section-lead">${esc(show.lead)}</p>
       <div class="showcase-grid">${showcaseShots}</div>
-      <p class="showcase-note">${esc(h.demoNote)}</p>
+      <p class="showcase-note">${fnRef(c, 1, '*')} ${fnRef(c, 2, '**')}</p>
     </div>
     <div class="extras">
       <h3>${esc(h.features.extras.heading)}</h3>
