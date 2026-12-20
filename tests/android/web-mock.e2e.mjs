@@ -689,6 +689,9 @@ try {
     assert(Array.isArray(cfgSmartLive.route.rule_set) && cfgSmartLive.route.rule_set.length === 3, 'smart config restored with rule sets');
     assert(!cfgSmartLive.route.rules.some((x) => x.network === 'udp' && x.port === 443), 'smart config does not block QUIC/UDP');
     assert(cfgSmartLive.inbounds[0].mtu === 1500, 'android tun uses standard 1500 MTU');
+    assert(cfgSmartLive.route.rules[0].ip_cidr && cfgSmartLive.route.rules[0].ip_cidr[0] === '::/0' && cfgSmartLive.route.rules[0].action === 'reject', 'android tunnel rejects IPv6 first (server is IPv4-only)');
+    assert(cfgSmartLive.route.rules.findIndex((x) => x.action === 'sniff') === 1, 'IPv6 reject precedes sniff');
+    assert(cfgSmartLive.dns.strategy === 'ipv4_only', 'android DNS resolves IPv4 only');
     // per-rule switches in rules mode reload the running tunnel config too
     await tab(2).click();
     await page.waitForSelector('.settings__title');

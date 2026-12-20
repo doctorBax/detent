@@ -214,6 +214,36 @@ describe('buildConfig', () => {
     }
   });
 
+  it('blockIpv6 rejects IPv6 before sniff so clients fall back to IPv4', () => {
+    const built = buildConfig({
+      ...common,
+      servers,
+      settings: { routingMode: 'smart', connectionMode: 'tun' },
+      mode: 'tunnel',
+      proxyPort: 0,
+      defaultServerId: 'a1',
+      includeRuleSets: false,
+      blockIpv6: true,
+    });
+    const r = check(built.config);
+    expect(r.out).toBe('');
+    const cfg = built.config as any;
+    expect(cfg.route.rules[0]).toEqual({ ip_cidr: ['::/0'], action: 'reject', method: 'default', no_drop: true });
+    expect(cfg.route.rules.findIndex((x: any) => x.action === 'sniff')).toBe(1);
+
+    // IPv4-only configs (desktop/probe) must not include the IPv6 reject.
+    const plain = buildConfig({
+      ...common,
+      servers,
+      settings: { routingMode: 'smart', connectionMode: 'tun' },
+      mode: 'tunnel',
+      proxyPort: 0,
+      defaultServerId: 'a1',
+      includeRuleSets: false,
+    });
+    expect((plain.config as any).route.rules.some((x: any) => Array.isArray(x.ip_cidr) && x.ip_cidr.includes('::/0'))).toBe(false);
+  });
+
   it('hides hidden servers from the selector and survives an empty server list', () => {
     const withHidden = [{ ...servers[0], hidden: true }, servers[1]];
     const built = buildConfig({

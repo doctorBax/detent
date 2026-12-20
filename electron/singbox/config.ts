@@ -54,6 +54,8 @@ export interface BuildOptions {
   includeRuleSets?: boolean;
   /** Subscriptions (for the "subscription" routing mode, which uses the selected server's subscription rules). */
   subscriptions?: Subscription[] | null;
+  /** Reject IPv6 traffic in the tunnel (used on Android where the tun advertises IPv6 but the server may be IPv4-only). */
+  blockIpv6?: boolean;
 }
 
 export interface BuiltConfig {
@@ -291,16 +293,25 @@ function buildRouteRules(
   rawToggles?: Partial<RuleToggles> | null,
   appRules?: AppRule[] | null,
   subscriptionRules?: SubRouteRule[] | null,
+  blockIpv6 = false,
 ): { rules: Record<string, unknown>[]; finalDirect: boolean } {
   const toggles = normalizeRuleToggles(rawToggles ?? DEFAULT_RULE_TOGGLES);
   const configurable = mode === 'rules';
   const active = (key: RuleToggleKey) => !configurable || toggles[key];
-  const rules: Record<string, unknown>[] = [
+  const rules: Record<string, unknown>[] = [];
+  // Android's tun advertises IPv6 even when the VPN server has no IPv6 egress. Without this, apps
+  // (and Android Private DNS / cached AAAA) pick IPv6 destinations, the proxy silently drops them
+  // and Chrome reports ERR_CONNECTION_CLOSED / QUIC errors. Rejecting IPv6 before sniff makes the
+  // core answer with TCP RST / ICMPv6 unreachable immediately so clients fall back to IPv4.
+  if (blockIpv6) {
+    rules.push({ ip_cidr: ['::/0'], action: 'reject', method: 'default', no_drop: true });
+  }
+  rules.push(
     { action: 'sniff', timeout: '300ms' },
     { protocol: 'dns', action: 'hijack-dns' },
     { ip_is_private: true, action: 'route', outbound: DIRECT_TAG },
     { domain_suffix: ['local', 'lan', 'localhost', 'home.arpa'], action: 'route', outbound: DIRECT_TAG },
-  ];
+  );
   // Per-application rules (desktop: matched by process name via find_process).
   for (const ar of normalizeAppRules(appRules ?? []).filter((r) => r.enabled)) {
     rules.push(
@@ -369,7 +380,14 @@ export function buildConfig(opts: BuildOptions): BuiltConfig {
     appRules,
     subscriptionRules: subRules,
   });
-  const builtRoute = buildRouteRules(opts.settings.routingMode, includeRuleSets, opts.settings.rulesConfig, appRules, subRules);
+  const builtRoute = buildRouteRules(
+    opts.settings.routingMode,
+    includeRuleSets,
+    opts.settings.rulesConfig,
+    appRules,
+    subRules,
+    opts.mode === 'tunnel' && !!opts.blockIpv6,
+  );
   const routeRules = builtRoute.rules;
   const ruleSetDefs = includeRuleSets
     ? plan.ruleSets.map((rs) => ({

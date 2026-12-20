@@ -589,8 +589,12 @@ export function createAndroidBridge(): DetentBridge {
       logLevel: 'warn',
       defaultServerId: serverId,
       includeRuleSets: settings.routingMode !== 'all',
+      // The Android tun advertises IPv6, but VPN servers are commonly IPv4-only; reject IPv6
+      // inside the tunnel so apps fall back to IPv4 instead of hanging/closing connections.
+      blockIpv6: true,
     });
     const cfg = built.config as Record<string, any>;
+    if (cfg.dns) cfg.dns.strategy = 'ipv4_only';
     // Android has no /proc-based process lookup; per-app rules are not part of v1.
     if (cfg.route) cfg.route.find_process = false;
     // libbox builds the tun from the platform VpnService (openTun) and ignores interface_name.
