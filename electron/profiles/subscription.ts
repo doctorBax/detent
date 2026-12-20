@@ -2,7 +2,7 @@
 import { MAX_UPDATE_INTERVAL_MIN, type Subscription } from '../../shared/types';
 import type { Identity } from '../data/store';
 
-export const DIZO_VERSION = '0.1.9';
+export const DIZO_VERSION = '0.1.10';
 export const HAPP_VERSION = '4.11.2';
 export const INCY_VERSION = '4.0.1';
 const MAX_BODY = 8 * 1024 * 1024;
@@ -134,6 +134,7 @@ export async function fetchSubscription(
   sub: Pick<Subscription, 'url' | 'userAgentPreset' | 'customUserAgent' | 'sendHwid' | 'allowInsecureHttp'>,
   identity: Identity,
   locale: string,
+  fetcher: (input: string, init?: RequestInit) => Promise<Response> = (input, init) => fetch(input, init),
 ): Promise<{ body: string; headers: Record<string, string>; status: number }> {
   const norm = normalizeSubUrl(sub.url, sub.allowInsecureHttp);
   if (!norm.ok) throw new SubscriptionFetchError(norm.error);
@@ -147,7 +148,7 @@ export async function fetchSubscription(
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const hopHeaders = new URL(current).origin === origin ? headers : stripIdentityHeaders(headers);
     try {
-      res = await fetch(current, {
+      res = await fetcher(current, {
         method: 'GET',
         headers: hopHeaders,
         redirect: 'manual',

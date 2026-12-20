@@ -192,6 +192,24 @@ async function bootstrapApp(): Promise<void> {
       return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
     },
     openExternal: (url) => void shell.openExternal(url),
+    // macOS: Node's fetch can fail in packaged/ad-hoc builds while Chromium's network stack works.
+    // Try Node fetch first, then retry through Electron net.fetch (system proxy/DNS aware).
+    httpFetch:
+      process.platform === 'darwin'
+        ? async (input, init) => {
+            try {
+              return await fetch(input, init);
+            } catch (e1) {
+              try {
+                return await net.fetch(input, init as RequestInit);
+              } catch (e2) {
+                const m1 = e1 instanceof Error ? e1.message : String(e1);
+                const m2 = e2 instanceof Error ? e2.message : String(e2);
+                throw new Error(`${m1}; net.fetch: ${m2}`);
+              }
+            }
+          }
+        : undefined,
     setAutoStart: (on) => {
       if (process.platform === 'darwin') {
         app.setLoginItemSettings({ openAtLogin: on });

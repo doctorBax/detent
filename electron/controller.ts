@@ -56,6 +56,8 @@ export interface ControllerOptions {
   canElevate?: () => boolean;
   /** Quit the app after an update installer has been launched. */
   quitApp?: () => void;
+  /** Optional platform HTTP client (macOS uses Chromium net.fetch as a fallback for Node fetch). */
+  httpFetch?: (input: string, init?: RequestInit) => Promise<Response>;
 }
 
 function appDownloadsDir(): string {
@@ -415,7 +417,7 @@ export class AppController extends EventEmitter implements EngineHost {
       error: null,
     };
     try {
-      const res = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, {
+      const res = await (this.opts.httpFetch ?? fetch)(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, {
         headers: { 'User-Agent': 'Dizo-Updater', Accept: 'application/vnd.github+json' },
         signal: AbortSignal.timeout(10_000),
       });
@@ -465,7 +467,7 @@ export class AppController extends EventEmitter implements EngineHost {
       const fileName = path.basename(new URL(url).pathname).replace(/[^A-Za-z0-9._-]/g, '_') || (isMac ? 'Dizo.dmg' : 'Dizo-Setup.exe');
       const dest = path.join(isMac ? appDownloadsDir() : os.tmpdir(), fileName);
       this.core.logApp('info', `downloading update: ${fileName}`);
-      const res = await fetch(url, {
+      const res = await (this.opts.httpFetch ?? fetch)(url, {
         headers: { 'User-Agent': 'Dizo-Updater' },
         signal: AbortSignal.timeout(120_000),
       });
@@ -596,7 +598,7 @@ export class AppController extends EventEmitter implements EngineHost {
     const draft = newSubscriptionRecord({ ...input, url: norm.url, allowInsecureHttp: allowHttp });
     let res;
     try {
-      res = await fetchSubscription(draft, this.store.dataRef.identity, this.opts.systemLocale);
+      res = await fetchSubscription(draft, this.store.dataRef.identity, this.opts.systemLocale, this.opts.httpFetch);
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
@@ -683,7 +685,7 @@ export class AppController extends EventEmitter implements EngineHost {
     const stillValid = () => epoch === this.dataEpoch && this.store.dataRef.subscriptions.includes(sub);
     this.updating.add(id);
     try {
-      const res = await fetchSubscription(sub, this.store.dataRef.identity, this.opts.systemLocale);
+      const res = await fetchSubscription(sub, this.store.dataRef.identity, this.opts.systemLocale, this.opts.httpFetch);
       // The subscription may have been deleted or the data replaced while the request was in flight.
       if (!stillValid()) return { ok: true };
       const meta = parseSubscriptionMeta(res.headers, res.body);

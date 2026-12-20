@@ -35,9 +35,9 @@
 
 | Платформа | Файл |
 | --- | --- |
-| Windows (x64) | `Dizo-Setup-0.1.9.exe` |
+| Windows (x64) | `Dizo-Setup-0.1.10.exe` |
 | macOS (Apple Silicon / Intel) | `Dizo-<версия>-arm64.dmg` / `Dizo-<версия>-x64.dmg` — собираются workflow «Build macOS DMG» |
-| Android (arm64-v8a, armeabi-v7a) | `Dizo-android-0.1.9.apk` |
+| Android (arm64-v8a, armeabi-v7a) | `Dizo-android-0.1.10.apk` |
 
 - Установщик Windows не подписан сертификатом: SmartScreen может показать предупреждение — выберите «Подробнее → Выполнить в любом случае».
 - DMG для macOS подписан ad-hoc (без Apple Developer ID): при первом запуске откройте «Системные настройки → Конфиденциальность и безопасность → Всё равно открыть» (или правый клик по Dizo → «Открыть»).
