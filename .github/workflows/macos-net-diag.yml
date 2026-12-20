@@ -7,6 +7,24 @@ permissions:
   contents: read
 
 jobs:
+  proxyformat:
+    runs-on: macos-15
+    steps:
+      - name: Dump networksetup proxy output format
+        run: |
+          networksetup -listallnetworkservices
+          svc="$(networksetup -listallnetworkservices | sed -n '2p')"
+          echo "SERVICE=[$svc]"
+          echo "--- getwebproxy"; networksetup -getwebproxy "$svc"
+          echo "--- setwebproxy on"; networksetup -setwebproxy "$svc" 127.0.0.1 12345 || true
+          networksetup -setwebproxystate "$svc" on || true
+          echo "--- getwebproxy after on"; networksetup -getwebproxy "$svc"
+          networksetup -setwebproxystate "$svc" off || true
+          echo "--- getsecurewebproxy"; networksetup -getsecurewebproxy "$svc"
+          echo "--- getsocksfirewallproxy"; networksetup -getsocksfirewallproxy "$svc"
+          echo "--- getautoproxyurl"; networksetup -getautoproxyurl "$svc"
+          echo "--- bypass"; networksetup -getproxybypassdomains "$svc"
+          echo "--- scutil"; scutil --proxy
   diag:
     strategy:
       fail-fast: false
