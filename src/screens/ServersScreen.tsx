@@ -376,7 +376,7 @@ export function ServersScreen() {
         </button>
         <div className="push__title">{t('servers.title')}</div>
         <div className="push__actions">
-          <IconButton icon="plus" label={t('action.add')} onClick={() => store.openAdd('sub')} />
+          <IconButton icon="plus" label={t('action.add')} onClick={() => store.openAdd('sub')} className="icon-btn--add" size={24} />
         </div>
       </div>
 

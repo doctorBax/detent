@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ImportResult, UaPreset } from '@shared/types';
 import { Icon } from '../components/Icon';
 import { Sheet, usePresence } from '../components/overlays';
@@ -10,28 +10,88 @@ import { store, useStore } from '../state/store';
 
 type Tab = 'sub' | 'links' | 'file' | 'manual';
 
+const TAB_HINTS: Record<Tab, 'add.hintSub' | 'add.hintLinks' | 'add.hintFile' | 'add.hintManual'> = {
+  sub: 'add.hintSub',
+  links: 'add.hintLinks',
+  file: 'add.hintFile',
+  manual: 'add.hintManual',
+};
+
 export function AddServerSheet() {
   const { t } = useI18n();
   const open = useStore((s) => s.addOpen);
   const rawTab = useStore((s) => s.addTab);
   const { mounted, closing } = usePresence(open, 290);
-  if (!mounted) return null;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [fromHeight, setFromHeight] = useState<number | null>(null);
   // Android has no native file picker wired: keep the same sheet without the "File" tab.
   const android = isAndroid();
   const tab: Tab = android && rawTab === 'file' ? 'links' : rawTab;
+
+  // Animate the panel height between tabs so the bottom-anchored sheet glides instead of jumping.
+  useLayoutEffect(() => {
+    if (fromHeight == null) return;
+    const el = panelRef.current;
+    if (!el) {
+      setFromHeight(null);
+      return;
+    }
+    const to = el.offsetHeight;
+    if (Math.abs(to - fromHeight) < 2) {
+      setFromHeight(null);
+      return;
+    }
+    el.style.transition = 'none';
+    el.style.height = `${fromHeight}px`;
+    void el.offsetHeight;
+    el.style.transition = 'height 300ms var(--ease-ios)';
+    el.style.height = `${to}px`;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      el.style.height = '';
+      el.style.transition = '';
+      setFromHeight(null);
+    };
+    const onEnd = (e: TransitionEvent) => {
+      if (e.target === el && e.propertyName === 'height') finish();
+    };
+    el.addEventListener('transitionend', onEnd);
+    const timer = window.setTimeout(finish, 360);
+    return () => {
+      window.clearTimeout(timer);
+      el.removeEventListener('transitionend', onEnd);
+      el.style.height = '';
+      el.style.transition = '';
+    };
+  }, [tab, fromHeight]);
+
+  if (!mounted) return null;
   const tabs: { value: Tab; label: string }[] = [
     { value: 'sub', label: t('add.tabSub') },
     { value: 'links', label: t('add.tabLinks') },
     ...(android ? [] : [{ value: 'file' as const, label: t('add.tabFile') }]),
     { value: 'manual', label: t('add.tabManual') },
   ];
+  const pickTab = (v: Tab) => {
+    if (v === tab) return;
+    const h = panelRef.current?.offsetHeight;
+    if (h) setFromHeight(h);
+    store.setAddTab(v);
+  };
   return (
     <Sheet title={t('add.title')} onClose={() => store.closeAdd()} wide closing={closing}>
-      <Segmented<Tab> value={tab} onChange={(v) => store.setAddTab(v)} options={tabs} ariaLabel={t('add.title')} />
-      {tab === 'sub' && <SubForm />}
-      {tab === 'links' && <LinksForm />}
-      {tab === 'file' && <FileForm />}
-      {tab === 'manual' && <ManualForm />}
+      <Segmented<Tab> value={tab} onChange={pickTab} options={tabs} ariaLabel={t('add.title')} />
+      <div className="add-panel" ref={panelRef}>
+        <div className="add-panel__inner" key={tab}>
+          <p className="add-hint">{t(TAB_HINTS[tab])}</p>
+          {tab === 'sub' && <SubForm />}
+          {tab === 'links' && <LinksForm />}
+          {tab === 'file' && <FileForm />}
+          {tab === 'manual' && <ManualForm />}
+        </div>
+      </div>
     </Sheet>
   );
 }
@@ -68,6 +128,17 @@ function SubForm() {
   const [interval, setIntervalH] = useState('24');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [advMounted, setAdvMounted] = useState(false);
+
+  // Keep the advanced block mounted while it collapses so its height animates smoothly.
+  useEffect(() => {
+    if (advanced) {
+      setAdvMounted(true);
+      return;
+    }
+    const id = window.setTimeout(() => setAdvMounted(false), 280);
+    return () => window.clearTimeout(id);
+  }, [advanced]);
 
   const submit = async () => {
     if (busy) return; // Enter twice must not add the same subscription twice
@@ -125,64 +196,74 @@ function SubForm() {
         <Icon name="chevron-down" size={15} stroke={2} className={advanced ? 'form__disclosure-chev form__disclosure-chev--open' : 'form__disclosure-chev'} />
       </button>
 
-      {advanced && (
-        <div className="form__advanced">
-          <div className="field">
-            <label className="field__label" htmlFor="sub-ua">
-              {t('add.uaPreset')}
-            </label>
-            <div className="field__box field__box--select">
-              <select id="sub-ua" value={preset} onChange={(e) => setPreset(e.target.value as UaPreset)}>
-                <option value="detent">{t('add.ua.detent')}</option>
-                <option value="happ">{t('add.ua.happ')}</option>
-                <option value="incy">{t('add.ua.incy')}</option>
-                <option value="v2rayn">{t('add.ua.v2rayn')}</option>
-                <option value="clash">{t('add.ua.clash')}</option>
-                <option value="custom">{t('add.ua.custom')}</option>
-              </select>
-              <Icon name="chevron-down" size={15} stroke={2} className="dim3" />
-            </div>
-          </div>
-          {preset === 'custom' && (
-            <div className="field">
-              <label className="field__label" htmlFor="sub-ua-custom">
-                {t('add.uaCustom')}
-              </label>
-              <div className="field__box">
-                <input id="sub-ua-custom" type="text" spellCheck={false} value={customUa} onChange={(e) => setCustomUa(e.target.value)} placeholder="MyClient/1.0" />
+      {advMounted && (
+        <div className="form__collapse" data-state={advanced ? 'open' : 'closed'} aria-hidden={!advanced} inert={!advanced}>
+          <div className="form__collapse__inner">
+            <div className="form__advanced">
+              <div className="form__group">
+                <div className="form__group-title">{t('add.advRequest')}</div>
+                <div className="field">
+                  <label className="field__label" htmlFor="sub-ua">
+                    {t('add.uaPreset')}
+                  </label>
+                  <div className="field__box field__box--select">
+                    <select id="sub-ua" value={preset} onChange={(e) => setPreset(e.target.value as UaPreset)}>
+                      <option value="detent">{t('add.ua.detent')}</option>
+                      <option value="happ">{t('add.ua.happ')}</option>
+                      <option value="incy">{t('add.ua.incy')}</option>
+                      <option value="v2rayn">{t('add.ua.v2rayn')}</option>
+                      <option value="clash">{t('add.ua.clash')}</option>
+                      <option value="custom">{t('add.ua.custom')}</option>
+                    </select>
+                    <Icon name="chevron-down" size={15} stroke={2} className="dim3" />
+                  </div>
+                </div>
+                {preset === 'custom' && (
+                  <div className="field">
+                    <label className="field__label" htmlFor="sub-ua-custom">
+                      {t('add.uaCustom')}
+                    </label>
+                    <div className="field__box">
+                      <input id="sub-ua-custom" type="text" spellCheck={false} value={customUa} onChange={(e) => setCustomUa(e.target.value)} placeholder="MyClient/1.0" />
+                    </div>
+                  </div>
+                )}
+                <div className="row row--between form__switch-row">
+                  <div className="grow">
+                    <div className="form__switch-title">{t('add.sendHwid')}</div>
+                    <div className="field__hint">{t('add.sendHwidHint')}</div>
+                  </div>
+                  <Switch checked={hwid} onChange={setHwid} label={t('add.sendHwid')} />
+                </div>
+                <div className="row row--between form__switch-row">
+                  <div className="grow">
+                    <div className="form__switch-title">{t('add.allowHttp')}</div>
+                    <div className="field__hint">{t('add.allowHttpHint')}</div>
+                  </div>
+                  <Switch checked={allowHttp} onChange={setAllowHttp} label={t('add.allowHttp')} />
+                </div>
+              </div>
+              <div className="form__group">
+                <div className="form__group-title">{t('add.advUpdate')}</div>
+                <div className="row row--between form__switch-row">
+                  <div className="grow">
+                    <div className="form__switch-title">{t('add.autoUpdate')}</div>
+                  </div>
+                  <Switch checked={autoUpdate} onChange={setAutoUpdate} label={t('add.autoUpdate')} />
+                </div>
+                {autoUpdate && (
+                  <div className="field">
+                    <label className="field__label" htmlFor="sub-int">
+                      {t('add.interval')}
+                    </label>
+                    <div className="field__box">
+                      <input id="sub-int" type="number" min={1} max={336} value={interval} onChange={(e) => setIntervalH(e.target.value)} />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-          )}
-          <div className="row row--between form__switch-row">
-            <div className="grow">
-              <div className="form__switch-title">{t('add.sendHwid')}</div>
-              <div className="field__hint">{t('add.sendHwidHint')}</div>
-            </div>
-            <Switch checked={hwid} onChange={setHwid} label={t('add.sendHwid')} />
           </div>
-          <div className="row row--between form__switch-row">
-            <div className="grow">
-              <div className="form__switch-title">{t('add.allowHttp')}</div>
-              <div className="field__hint">{t('add.allowHttpHint')}</div>
-            </div>
-            <Switch checked={allowHttp} onChange={setAllowHttp} label={t('add.allowHttp')} />
-          </div>
-          <div className="row row--between form__switch-row">
-            <div className="grow">
-              <div className="form__switch-title">{t('add.autoUpdate')}</div>
-            </div>
-            <Switch checked={autoUpdate} onChange={setAutoUpdate} label={t('add.autoUpdate')} />
-          </div>
-          {autoUpdate && (
-            <div className="field">
-              <label className="field__label" htmlFor="sub-int">
-                {t('add.interval')}
-              </label>
-              <div className="field__box">
-                <input id="sub-int" type="number" min={1} max={336} value={interval} onChange={(e) => setIntervalH(e.target.value)} />
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -282,7 +363,7 @@ function ManualForm() {
     <div className="form">
       <div className="field">
         <label className="field__label" htmlFor="manual-ta">
-          {t('add.linksTitle')}
+          {t('add.manualTitle')}
         </label>
         <div className="field__box">
           <textarea id="manual-ta" spellCheck={false} placeholder={t('add.manualHint')} value={text} onChange={(e) => setText(e.target.value)} rows={6} />

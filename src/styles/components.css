@@ -101,6 +101,15 @@
 .icon-btn--solid:hover {
   background: var(--surface-3);
 }
+.icon-btn--add {
+  width: 44px;
+  height: 44px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.icon-btn--add:hover {
+  background: var(--surface-3);
+}
 
 @keyframes spin {
   to {
@@ -392,34 +401,122 @@ button.chip:active {
   }
 }
 
-/* ---------- Capsule control (thumb placement): same orb as the top control ---------- */
+/* ---------- Capsule control (thumb placement): glossy full-width pill ---------- */
 
 .capsule-ctl {
+  --pill-1: #55565d;
+  --pill-2: #44454c;
+  --pill-3: #35363c;
+  --pill-4: #141518;
   position: relative;
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 64px;
+  padding: 0 22px;
   border: 0;
-  background: transparent;
-  display: grid;
-  place-items: center;
+  border-radius: var(--r-full);
+  background-color: var(--pill-2);
+  background-image:
+    radial-gradient(88% 130% at 50% -32%, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.16) 38%, rgba(255, 255, 255, 0) 64%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.05) 24%, rgba(255, 255, 255, 0) 48%),
+    radial-gradient(74% 90% at 50% 122%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, var(--pill-1) 0%, var(--pill-2) 42%, var(--pill-3) 78%, var(--pill-4) 100%);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.58),
+    inset 0 -12px 22px rgba(0, 0, 0, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 10px 24px rgba(0, 0, 0, 0.26);
+  isolation: isolate;
   flex: none;
   transition:
     transform var(--dur-1) var(--ease),
-    opacity var(--dur-2) var(--ease);
+    opacity var(--dur-2) var(--ease),
+    filter var(--dur-2) var(--ease);
 }
-.capsule-ctl:hover .round-ctl__orb {
+.capsule-ctl > * {
+  position: relative;
+  z-index: 1;
+}
+.capsule-ctl::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  left: 7%;
+  right: 7%;
+  top: 3px;
+  height: 36%;
+  border-radius: var(--r-full);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.capsule-ctl:hover {
   filter: brightness(1.05);
 }
 .capsule-ctl:active {
-  transform: scale(0.97);
-}
-.capsule-ctl:active .round-ctl__orb {
+  transform: scale(0.982);
   filter: brightness(0.97);
 }
 .capsule-ctl[disabled] {
   opacity: 0.62;
+}
+.capsule-ctl[data-orb='active'][data-accent='green'] {
+  --pill-1: #1fb24c;
+  --pill-2: #149c40;
+  --pill-3: #0e8836;
+  --pill-4: #043f18;
+}
+.capsule-ctl[data-orb='active'][data-accent='blue'] {
+  --pill-1: #3a95ea;
+  --pill-2: #237bd0;
+  --pill-3: #1965b3;
+  --pill-4: #082b52;
+}
+.capsule-ctl[data-orb='active'][data-accent='cyan'] {
+  --pill-1: #2bb8c7;
+  --pill-2: #1a9eae;
+  --pill-3: #118493;
+  --pill-4: #053840;
+}
+.capsule-ctl[data-orb='active'][data-accent='amber'] {
+  --pill-1: #e0941a;
+  --pill-2: #c97a08;
+  --pill-3: #b06705;
+  --pill-4: #4f2a01;
+}
+.capsule-ctl[data-orb='active'][data-accent='pink'] {
+  --pill-1: #ee5d96;
+  --pill-2: #d93e7d;
+  --pill-3: #c22d69;
+  --pill-4: #59102e;
+}
+.capsule-ctl[data-orb='active'][data-accent='mono'] {
+  --pill-1: #4a4c54;
+  --pill-2: #383a41;
+  --pill-3: #2a2c32;
+  --pill-4: #08090b;
+}
+.capsule-ctl[data-tone='warn'] {
+  outline: 2px solid var(--warn);
+  outline-offset: 2px;
+}
+.capsule-ctl[data-tone='danger'] {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+}
+.capsule-ctl__label {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- Ping readout ---------- */

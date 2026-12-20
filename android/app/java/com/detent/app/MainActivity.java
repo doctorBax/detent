@@ -43,6 +43,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity implements Events.Sink {
     private static final int REQ_VPN = 1001;
+    private static final int REQ_NOTIF = 1002;
     private static final String TAG = "DetentMain";
     private static final int MAX_BODY = 8 * 1024 * 1024;
     static final String EXTRA_TILE_TOGGLE = "detent_tile_toggle";
@@ -101,7 +102,27 @@ public class MainActivity extends Activity implements Events.Sink {
             getIntent().removeExtra(EXTRA_TILE_TOGGLE);
         }
         startNetworkMonitor();
+        requestNotificationPermission();
+        // Persistent foreground notification with the selected server and Start/Stop action.
+        DetentVpnService.startIdle(this);
         webView.loadUrl("file:///android_asset/web/index.html");
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        try {
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            }
+        } catch (Throwable ignored) {
+            /* ignore */
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_NOTIF) DetentVpnService.refreshNotificationStatic();
     }
 
     @Override
@@ -567,6 +588,11 @@ public class MainActivity extends Activity implements Events.Sink {
         @JavascriptInterface
         public void vpnStart(final String id, final String config, final int clashPort, final boolean killSwitch) {
             runOnUiThread(() -> MainActivity.this.vpnStart(config, clashPort, killSwitch));
+        }
+
+        @JavascriptInterface
+        public void setServerName(final String name) {
+            runOnUiThread(() -> DetentVpnService.updateServerName(name));
         }
 
         @JavascriptInterface

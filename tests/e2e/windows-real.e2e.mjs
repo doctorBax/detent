@@ -716,8 +716,12 @@ async function main() {
     await page.waitForSelector('.home--thumb .capsule-ctl');
     await waitText(page, '.home__state-text', (t) => t.includes('Подключено'));
     assert((await page.locator('.server-card__name').innerText()).includes(NAME_B), 'thumb home shows B');
-    const capBg = await page.evaluate(() => getComputedStyle(document.querySelector('.capsule-ctl')).backgroundColor);
-    assert(capBg === 'rgb(31, 138, 62)', `green accent in light theme (#1f8a3e), got ${capBg}`);
+    const cap = await page.evaluate(() => {
+      const el = document.querySelector('.capsule-ctl');
+      const cs = el ? getComputedStyle(el) : null;
+      return { orb: el?.getAttribute('data-orb'), accent: el?.getAttribute('data-accent'), bg: cs?.backgroundImage ?? '' };
+    });
+    assert(cap.orb === 'active' && cap.accent === 'green' && cap.bg.includes('gradient'), `glossy green capsule in light theme, got ${JSON.stringify(cap)}`);
     await sleep(450); // let the screen-enter fade finish before the screenshot
     await shot(page, '08-thumb-light-green');
     const noticeLight = await page.locator('.notice__text').innerText();

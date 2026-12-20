@@ -84,7 +84,7 @@ const INIT_CONNS = [makeConn('c1', 'example.org', 443, 'tcp', 2048, 1024), makeC
 const MOCK_INIT = `
 (() => {
   const test = {
-    httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false,
+    httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false, serverNames: [],
     connections: ${JSON.stringify(INIT_CONNS)}, downloadTotal: 1073741824, uploadTotal: 52428800,
     themes: [], openUrls: [], exited: false,
     info: { version: '0.1.3', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
@@ -125,6 +125,7 @@ const MOCK_INIT = `
     readClipboard() { return test.clipboard || ''; },
     openUrl(url) { test.openUrls.push(url); },
     setTheme(dark) { test.themes.push(dark); },
+    setServerName(name) { if (test.serverNames[test.serverNames.length - 1] !== name) test.serverNames.push(name); },
     vpnStart(id, config, clashPort, killSwitch) {
       test.vpnStarts.push({ id, config: JSON.parse(config), clashPort, killSwitch: !!killSwitch });
       emit('vpn', { state: 'connecting', since: null, error: null });
@@ -269,6 +270,8 @@ try {
     assert((await page.evaluate(() => document.querySelector('.round-ctl__orb--idle stop')?.getAttribute('stop-color'))) === '#55565d', 'idle orb is grey');
     await click('.round-ctl');
     await waitFor(async () => (await txt('.home__state-text')) === 'Подключено', 'connected label');
+    const notifServer = await page.evaluate(() => window.__test.serverNames[window.__test.serverNames.length - 1]);
+    assert(typeof notifServer === 'string' && notifServer.length > 0, 'native notification receives selected server name: ' + notifServer);
     const vs = await page.evaluate(() => window.__test.vpnStarts[0]);
     const cfg = vs.config;
     assert(cfg.inbounds.length === 1 && cfg.inbounds[0].type === 'tun', 'tun inbound');

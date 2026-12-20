@@ -77,6 +77,7 @@ interface DetentNative {
   readClipboard?(): string;
   openUrl?(url: string): void;
   setTheme?(dark: boolean): void;
+  setServerName?(name: string): void;
   vpnStart(id: string, configJson: string, clashPort: number, killSwitch?: boolean): void;
   vpnStop(): void;
   vpnStatus(): string;
@@ -294,6 +295,7 @@ export function createAndroidBridge(): DetentBridge {
     } catch {
       /* storage full — ignore */
     }
+    syncNotificationServer();
   }
 
   // ------------------------------------------------------------------ listeners / events
@@ -469,12 +471,25 @@ export function createAndroidBridge(): DetentBridge {
     return servers.find((s) => s.id === settings.lastServerId && !s.hidden) ?? null;
   }
 
+  let lastNotificationServer = '';
+  function syncNotificationServer(): void {
+    const name = selectedServer()?.name ?? '';
+    if (name === lastNotificationServer) return;
+    lastNotificationServer = name;
+    try {
+      Native?.setServerName?.(name);
+    } catch {
+      /* older native shell without notification support */
+    }
+  }
+
   function ensureSelected(): void {
     const visible = visibleServers();
     if (!settings.lastServerId || !visible.some((s) => s.id === settings.lastServerId)) {
       const pinned = visible.find((s) => s.pinned);
       settings.lastServerId = (pinned ?? visible[0])?.id ?? null;
     }
+    syncNotificationServer();
   }
 
   function isActive(): boolean {
@@ -937,6 +952,7 @@ export function createAndroidBridge(): DetentBridge {
       }
     }
     settings.lastServerId = target.id;
+    syncNotificationServer();
     targetServerId = target.id;
     targetServerName = target.name;
     attempt = 0;
@@ -1694,6 +1710,7 @@ export function createAndroidBridge(): DetentBridge {
       );
     const killSwitchChanged = next.killSwitch !== prev.killSwitch;
     settings = next;
+    syncNotificationServer();
     if (next.failover && !prev.failover) {
       healthFails = 0;
       if (phase === 'connected') scheduleHealth(HEALTH_FIRST_MS);

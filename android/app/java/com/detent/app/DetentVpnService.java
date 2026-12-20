@@ -1,5 +1,6 @@
 package com.detent.app;
 
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -46,6 +47,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
     static final String TAG = "DetentVpn";
     static final String ACTION_START = "com.detent.app.action.VPN_START";
     static final String ACTION_STOP = "com.detent.app.action.VPN_STOP";
+    static final String ACTION_IDLE = "com.detent.app.action.VPN_IDLE";
     static final String EXTRA_CONFIG = "config";
     static final String EXTRA_CLASH_PORT = "clash_port";
     static final String EXTRA_KILL_SWITCH = "kill_switch";
@@ -56,11 +58,14 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
     static volatile String state = "disconnected";
     static volatile long since = 0;
     static volatile String lastError = null;
+    private static volatile String idleServerName = "";
 
     private volatile CommandServer server;
     private volatile ParcelFileDescriptor tunPfd;
     private volatile boolean stopping = false;
     private volatile boolean killSwitch = false;
+    private volatile boolean foreground = false;
+    private volatile String serverName = "";
 
     /** Tracks the underlying default network and reports it to libbox (see AndroidNet). */
     private final AndroidNet.Monitor netMonitor = new AndroidNet.Monitor();
@@ -88,8 +93,40 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
         lastError = error;
         if ("disconnected".equals(newState) || "failed".equals(newState)) since = 0;
         DetentVpnService s = instance;
-        if (s != null) DetentTileService.requestUpdate(s);
+        if (s != null) {
+            s.refreshNotification();
+            DetentTileService.requestUpdate(s);
+        }
         Events.emit("vpn", statusJson());
+    }
+
+    /** Start (or wake) the idle foreground notification without touching an active tunnel. */
+    static void startIdle(Context ctx) {
+        try {
+            Intent i = new Intent(ctx, DetentVpnService.class);
+            i.setAction(ACTION_IDLE);
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
+            else ctx.startService(i);
+        } catch (Throwable ignored) {
+            /* service start not allowed in this state */
+        }
+    }
+
+    /** Update the server name shown in the persistent notification. */
+    static void updateServerName(String name) {
+        String clean = name == null ? "" : name.trim();
+        idleServerName = clean;
+        DetentVpnService s = instance;
+        if (s != null) {
+            s.serverName = clean;
+            s.refreshNotification();
+            DetentTileService.requestUpdate(s);
+        }
+    }
+
+    static void refreshNotificationStatic() {
+        DetentVpnService s = instance;
+        if (s != null) s.refreshNotification();
     }
 
     /** Called by the activity when VpnService.prepare() was declined. */
@@ -125,6 +162,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
     public void onCreate() {
         super.onCreate();
         instance = this;
+        serverName = idleServerName;
         AndroidNet.init(this);
         createChannel();
     }
@@ -132,6 +170,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
     @Override
     public void onDestroy() {
         if (instance == this) instance = null;
+        foreground = false;
         stopping = true;
         netMonitor.close();
         closeServerQuietly();
@@ -147,17 +186,26 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
             return START_NOT_STICKY;
         }
         String action = intent.getAction();
+        if (ACTION_IDLE.equals(action)) {
+            if (idleServerName != null && !idleServerName.isEmpty()) serverName = idleServerName;
+            if (!"connected".equals(state) && !"connecting".equals(state) && !"disconnecting".equals(state) && !"failed".equals(state)) {
+                state = "disconnected";
+            }
+            ensureForeground();
+            return START_NOT_STICKY;
+        }
         if (ACTION_START.equals(action)) {
             final String config = intent.getStringExtra(EXTRA_CONFIG);
             if (config == null) {
-                stopSelf();
+                ensureForeground();
                 return START_NOT_STICKY;
             }
             killSwitch = intent.getBooleanExtra(EXTRA_KILL_SWITCH, false);
-            startForegroundCompat(buildNotification("Подключение…"));
             stopping = false;
             state = "connecting";
             lastError = null;
+            since = 0;
+            ensureForeground();
             Events.emit("vpn", statusJson());
             Thread t = new Thread(() -> runStart(config), "detent-vpn-start");
             t.start();
@@ -165,12 +213,29 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
         }
         if (ACTION_STOP.equals(action)) {
             stopping = true;
+            if (server != null) state = "disconnecting";
+            ensureForeground();
             Thread t = new Thread(this::runStop, "detent-vpn-stop");
             t.start();
             return START_NOT_STICKY;
         }
-        stopSelf();
+        ensureForeground();
         return START_NOT_STICKY;
+    }
+
+    /** Keep a foreground notification alive in every state so Start/Stop stay reachable. */
+    private void ensureForeground() {
+        try {
+            if (!foreground) {
+                startForegroundCompat(buildNotification());
+                foreground = true;
+                DetentTileService.requestUpdate(this);
+            } else {
+                refreshNotification();
+            }
+        } catch (Throwable ignored) {
+            /* notification failed; tunnel logic still runs */
+        }
     }
 
     private void runStart(String config) {
@@ -189,7 +254,6 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
             cs.startOrReloadService(config, o);
             if (stopping) return;
             since = System.currentTimeMillis();
-            updateNotification("Подключено");
             emitState("connected", null);
         } catch (Throwable e) {
             Log.e(TAG, "start failed", e);
@@ -197,8 +261,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
             closeServerQuietly();
             closeTun();
             emitState("failed", msg);
-            stopForegroundCompat();
-            stopSelf();
+            ensureForeground();
         }
     }
 
@@ -206,8 +269,7 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
         closeServerQuietly();
         closeTun();
         emitState("disconnected", null);
-        stopForegroundCompat();
-        stopSelf();
+        ensureForeground();
     }
 
     private void closeServerQuietly() {
@@ -252,29 +314,64 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
         }
     }
 
-    private android.app.Notification buildNotification(String text) {
+    private boolean tunnelActive() {
+        return "connected".equals(state) || "connecting".equals(state) || "disconnecting".equals(state);
+    }
+
+    private String stateLabel() {
+        if ("connecting".equals(state)) return "Подключение…";
+        if ("connected".equals(state)) return "Подключено";
+        if ("disconnecting".equals(state)) return "Отключение…";
+        if ("failed".equals(state)) return "Ошибка подключения";
+        return "Отключено";
+    }
+
+    private android.app.Notification buildNotification() {
         Intent open = new Intent(this, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String name = serverName == null ? "" : serverName.trim();
         android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new android.app.Notification.Builder(this, CHANNEL_ID)
                 : new android.app.Notification.Builder(this);
         b.setSmallIcon(R.drawable.ic_stat_detent)
-                .setContentTitle("Detent")
-                .setContentText(text)
+                .setContentTitle(name.isEmpty() ? "Detent" : name)
+                .setContentText(stateLabel())
+                .setSubText("Detent")
                 .setContentIntent(pi)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setCategory(android.app.Notification.CATEGORY_SERVICE);
         if (Build.VERSION.SDK_INT >= 21) b.setVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+        if (tunnelActive()) {
+            Intent stop = new Intent(this, DetentVpnService.class);
+            stop.setAction(ACTION_STOP);
+            PendingIntent stopPi = PendingIntent.getService(this, 3, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Action stopAction = new Notification.Action.Builder(
+                    android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause),
+                    "Отключить",
+                    stopPi).build();
+            b.addAction(stopAction);
+        } else {
+            Intent start = new Intent(this, MainActivity.class);
+            start.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            start.putExtra(MainActivity.EXTRA_TILE_TOGGLE, true);
+            PendingIntent startPi = PendingIntent.getActivity(this, 4, start, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Action startAction = new Notification.Action.Builder(
+                    android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_play),
+                    "Подключить",
+                    startPi).build();
+            b.addAction(startAction);
+        }
         return b.build();
     }
 
-    private void updateNotification(String text) {
+    private void refreshNotification() {
         try {
+            if (!foreground) return;
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) nm.notify(NOTIF_ID, buildNotification(text));
+            if (nm != null) nm.notify(NOTIF_ID, buildNotification());
         } catch (Throwable ignored) {
             /* ignore */
         }
@@ -285,15 +382,6 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
             startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
         } else {
             startForeground(NOTIF_ID, n);
-        }
-    }
-
-    private void stopForegroundCompat() {
-        try {
-            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
-            else stopForeground(true);
-        } catch (Throwable ignored) {
-            /* ignore */
         }
     }
 

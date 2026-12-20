@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { AccentColor, PingState, ServerProfile, TunnelPhase, TunnelSnapshot } from '@shared/types';
 import { Icon } from './Icon';
 import { OrbLabelCanvas, OrbSphere, type OrbLabel } from './Orb';
-import { FlagTile } from './ui';
+import { FlagTile, Spinner } from './ui';
 import { useI18n } from '../i18n';
 import { classNames, formatPing, formatTimer, pingTone, splitServerTitle, stripFlag } from '../lib/format';
 
@@ -115,9 +115,9 @@ export function RoundControl({ tunnel, onToggle, accent }: { tunnel: TunnelSnaps
 }
 
 /**
- * Thumb-placement control: the same glossy orb as the top control (grey with highlights when
- * idle, accent sphere when connected), but its flat white wrapped label is the action word
- * ("Подключить" / "Disconnect") instead of the session timer or an icon.
+ * Thumb-placement control: the original full-width pill, now with the same glossy volume and
+ * highlights as the orb button. Grey glass when idle, accent-tinted glass when connected; the
+ * label is the action word ("Подключить" / "Отключить").
  */
 export function CapsuleControl({
   tunnel,
@@ -141,7 +141,6 @@ export function CapsuleControl({
   else if (tunnel.phase === 'disconnecting') text = t('phase.disconnecting');
   else if (tunnel.phase === 'failed') text = t('action.retry');
   const activeOrb = tunnel.phase === 'connected' || tunnel.phase === 'degraded' || tunnel.phase === 'switching';
-  const caption: OrbLabel = { kind: 'text', text };
 
   return (
     <button
@@ -154,20 +153,16 @@ export function CapsuleControl({
       disabled={tunnel.phase === 'disconnecting'}
       aria-label={text}
     >
-      <OrbSphere accent={accent} active={false} />
-      <OrbSphere accent={accent} active />
-      <OrbLabelCanvas label={caption} layer="idle" />
-      <OrbLabelCanvas label={caption} layer="active" />
-      <span className="sr-only">{text}</span>
-      {busy && (
-        <span className="round-ctl__ring" aria-hidden="true">
-          <svg viewBox="0 0 154 154" fill="none">
-            <g className={classNames('round-ctl__orbit', 'round-ctl__orbit--spinning')} style={{ transformOrigin: '77px 77px' }}>
-              <path d="M 77 3 A 74 74 0 0 1 141 41" stroke="currentColor" strokeOpacity="0.8" strokeWidth="2" strokeLinecap="round" />
-            </g>
-          </svg>
-        </span>
-      )}
+      {busy && tunnel.phase !== 'disconnecting' ? (
+        <Spinner small />
+      ) : tunnel.phase === 'disconnected' ? (
+        <Icon name="power" size={21} stroke={1.9} />
+      ) : tunnel.phase === 'waiting-network' ? (
+        <Icon name="wifi-off" size={21} stroke={1.8} />
+      ) : tunnel.phase === 'failed' ? (
+        <Icon name="refresh" size={20} stroke={1.9} />
+      ) : null}
+      <span className="capsule-ctl__label">{text}</span>
     </button>
   );
 }
