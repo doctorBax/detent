@@ -22,11 +22,12 @@ function makeOutbound(type: ServerProfile['type'], host: string, port: number) {
   return { type, server: host, server_port: port } as Record<string, unknown>;
 }
 
-function demoData(): { servers: ServerProfile[]; subscriptions: Subscription[] } {
+function demoData(lang: 'ru' | 'en' = 'ru'): { servers: ServerProfile[]; subscriptions: Subscription[] } {
+  const en = lang === 'en';
   const now = Date.now();
   const sub1: Subscription = {
     id: 'sub-nord',
-    name: 'Северный ветер',
+    name: en ? 'North Wind' : 'Северный ветер',
     url: 'https://panel.example.com/sub/abc',
     userAgentPreset: 'happ',
     customUserAgent: null,
@@ -42,7 +43,7 @@ function demoData(): { servers: ServerProfile[]; subscriptions: Subscription[] }
   };
   const sub2: Subscription = {
     id: 'sub-reserve',
-    name: 'Резерв',
+    name: en ? 'Backup' : 'Резерв',
     url: 'https://backup.example.com/sub/xyz',
     userAgentPreset: 'dizo',
     customUserAgent: null,
@@ -58,17 +59,17 @@ function demoData(): { servers: ServerProfile[]; subscriptions: Subscription[] }
   };
   type Raw = [id: string, sid: string, name: string, host: string, port: number, type: ServerProfile['type'], delay: number | null, extra?: Partial<ServerProfile>];
   const raw: Raw[] = [
-    ['nl-1', 'sub-nord', '🇳🇱 Нидерланды, Амстердам-1', 'nl1.example.com', 443, 'vless', 38],
-    ['de-1', 'sub-nord', '🇩🇪 Германия, Франкфурт-1', 'de1.example.com', 443, 'vless', 42, { pinned: true }],
-    ['de-2', 'sub-nord', '🇩🇪 Германия, Франкфурт-2', 'de2.example.com', 443, 'vless', 47],
-    ['de-3', 'sub-nord', '🇩🇪 Германия, Берлин (резерв)', 'de3.example.com', 8443, 'vless', null],
-    ['fi-1', 'sub-nord', '🇫🇮 Финляндия, Хельсинки-1', 'fi1.example.com', 443, 'vless', 61],
-    ['tr-1', 'sub-nord', '🇹🇷 Турция, Стамбул-1', 'tr1.example.com', 443, 'vless', 96],
-    ['us-1', 'sub-nord', '🇺🇸 США, Нью-Йорк-1', 'us1.example.com', 443, 'vless', 184],
-    ['jp-1', 'sub-nord', '🇯🇵 Япония, Токио-1', 'jp1.example.com', 443, 'vless', 141, { hidden: true }],
-    ['kz-1', 'sub-reserve', '🇰🇿 Казахстан, Алматы-1', 'kz1.example.com', 443, 'vless', 74],
-    ['pl-1', 'sub-reserve', '🇵🇱 Польша, Варшава-1', 'pl1.example.com', 443, 'trojan', 52],
-    ['se-1', 'sub-reserve', '🇸🇪 Швеция, Стокгольм-1', 'se1.example.com', 443, 'vless', null],
+    ['nl-1', 'sub-nord', en ? '🇳🇱 Netherlands, Amsterdam-1' : '🇳🇱 Нидерланды, Амстердам-1', 'nl1.example.com', 443, 'vless', 38],
+    ['de-1', 'sub-nord', en ? '🇩🇪 Germany, Frankfurt-1' : '🇩🇪 Германия, Франкфурт-1', 'de1.example.com', 443, 'vless', 42, { pinned: true }],
+    ['de-2', 'sub-nord', en ? '🇩🇪 Germany, Frankfurt-2' : '🇩🇪 Германия, Франкфурт-2', 'de2.example.com', 443, 'vless', 47],
+    ['de-3', 'sub-nord', en ? '🇩🇪 Germany, Berlin (backup)' : '🇩🇪 Германия, Берлин (резерв)', 'de3.example.com', 8443, 'vless', null],
+    ['fi-1', 'sub-nord', en ? '🇫🇮 Finland, Helsinki-1' : '🇫🇮 Финляндия, Хельсинки-1', 'fi1.example.com', 443, 'vless', 61],
+    ['tr-1', 'sub-nord', en ? '🇹🇷 Türkiye, Istanbul-1' : '🇹🇷 Турция, Стамбул-1', 'tr1.example.com', 443, 'vless', 96],
+    ['us-1', 'sub-nord', en ? '🇺🇸 USA, New York-1' : '🇺🇸 США, Нью-Йорк-1', 'us1.example.com', 443, 'vless', 184],
+    ['jp-1', 'sub-nord', en ? '🇯🇵 Japan, Tokyo-1' : '🇯🇵 Япония, Токио-1', 'jp1.example.com', 443, 'vless', 141, { hidden: true }],
+    ['kz-1', 'sub-reserve', en ? '🇰🇿 Kazakhstan, Almaty-1' : '🇰🇿 Казахстан, Алматы-1', 'kz1.example.com', 443, 'vless', 74],
+    ['pl-1', 'sub-reserve', en ? '🇵🇱 Poland, Warsaw-1' : '🇵🇱 Польша, Варшава-1', 'pl1.example.com', 443, 'trojan', 52],
+    ['se-1', 'sub-reserve', en ? '🇸🇪 Sweden, Stockholm-1' : '🇸🇪 Швеция, Стокгольм-1', 'se1.example.com', 443, 'vless', null],
   ];
   const servers: ServerProfile[] = raw.map(([id, sid, name, host, port, type, delay, extra], i) => ({
     id,
@@ -117,7 +118,7 @@ function phaseToSnapshot(inputPhase: TunnelSnapshot['phase'] | 'auto-switched', 
     phase,
     serverId: active.id,
     serverName: active.name,
-    subscriptionName: 'Северный ветер',
+    subscriptionName: settings.language === 'en' ? 'North Wind' : 'Северный ветер',
     phaseSince: now - 15_000,
     sessionSince: phase === 'connected' || phase === 'degraded' ? now - 874_000 : null,
     sessionBaseMs: 0,
@@ -186,7 +187,7 @@ function phaseToSnapshot(inputPhase: TunnelSnapshot['phase'] | 'auto-switched', 
     base.serverName = to.name;
     base.autoSwitchCount = 1;
     base.lastAutoSwitchAt = now - 25_000;
-    base.lastAutoSwitchFrom = '🇳🇱 Нидерланды, Амстердам-1';
+    base.lastAutoSwitchFrom = settings.language === 'en' ? '🇳🇱 Netherlands, Amsterdam-1' : '🇳🇱 Нидерланды, Амстердам-1';
     base.lastAutoSwitchToId = to.id;
     base.sessionSince = now - 874_000; // continuous session
     base.events.push(
@@ -200,7 +201,7 @@ function phaseToSnapshot(inputPhase: TunnelSnapshot['phase'] | 'auto-switched', 
 
 export function createMockBridge(): DizoBridge {
   const params = new URLSearchParams(window.location.search);
-  const { servers, subscriptions } = demoData();
+  const { servers, subscriptions } = demoData(params.get('lang') === 'en' ? 'en' : 'ru');
   const initialPhase = (params.get('phase') as TunnelSnapshot['phase'] | 'auto-switched' | null) ?? 'disconnected';
   let settings: AppSettings = {
     ...DEFAULT_SETTINGS,
