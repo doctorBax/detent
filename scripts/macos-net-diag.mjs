@@ -1,7 +1,12 @@
 #!/usr/bin/env node
-// Runs inside a macOS Sequoia GitHub Actions runner: launches the packaged Dizo.app through
-// Playwright's Electron driver and probes the network stacks from its main process.
+// Runs inside a macOS Sequoia GitHub Actions runner: serves a local test subscription, launches the
+// packaged Dizo.app through Playwright's Electron driver and exercises the real subscription fetch
+// path plus every network stack from its main process.
 // Usage: node scripts/macos-net-diag.mjs /Volumes/Dizo/Dizo.app
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright-core';
 
 const appPath = process.argv[2];
@@ -9,21 +14,43 @@ if (!appPath) {
   console.error('usage: node scripts/macos-net-diag.mjs /path/to/Dizo.app');
   process.exit(2);
 }
-const executablePath = `${appPath}/Contents/MacOS/Dizo`;
-const urls = [
-  'https://example.com/',
-  'https://api.github.com/repos/doctorBax/dizo/releases/latest',
-  'https://govpn.su/',
-];
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const fixture = fs.readFileSync(path.join(root, 'tests/fixtures/subscription-test.txt'), 'utf8');
 
+const server = http.createServer((req, res) => {
+  if (req.url === '/sub') {
+    res.writeHead(200, {
+      'content-type': 'text/plain; charset=utf-8',
+      'subscription-userinfo': 'upload=100; download=200; total=1000; expire=1900000000',
+    });
+    res.end(fixture);
+    return;
+  }
+  if (req.url === '/redir') {
+    res.writeHead(302, { location: '/sub' });
+    res.end();
+    return;
+  }
+  res.writeHead(404);
+  res.end('nope');
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const port = server.address().port;
+const localBase = `http://127.0.0.1:${port}`;
+
+const executablePath = `${appPath}/Contents/MacOS/Dizo`;
 const app = await electron.launch({
   executablePath,
   args: [],
   env: { ...process.env, DIZO_DIAG: '1' },
   timeout: 60_000,
 });
+const mainStdout = [];
+const mainStderr = [];
+app.process().stdout?.on('data', (d) => mainStdout.push(String(d)));
+app.process().stderr?.on('data', (d) => mainStderr.push(String(d)));
 
-const result = await app.evaluate(async ({ app, net }) => {
+const result = await app.evaluate(async ({ app, net }, localBase) => {
   const os = process.getBuiltinModule('node:os');
   const cp = process.getBuiltinModule('node:child_process');
   const https = process.getBuiltinModule('node:https');
@@ -53,6 +80,7 @@ const result = await app.evaluate(async ({ app, net }) => {
     'https://example.com/',
     'https://api.github.com/repos/doctorBax/dizo/releases/latest',
     'https://govpn.su/',
+    `${localBase}/sub`,
   ];
   for (const url of urls) {
     const row = {};
@@ -78,18 +106,20 @@ const result = await app.evaluate(async ({ app, net }) => {
     } catch (e) {
       row.netFetch = 'ERR ' + describe(e);
     }
-    try {
-      const r = await new Promise((resolve, reject) => {
-        const req = https.get(url, { timeout: 15_000, headers: { 'User-Agent': 'Dizo-Diag' } }, (res) => {
-          res.resume();
-          resolve(`${res.statusCode} ${res.headers['content-type'] ?? ''}`);
+    if (!url.startsWith(localBase)) {
+      try {
+        const r = await new Promise((resolve, reject) => {
+          const req = https.get(url, { timeout: 15_000, headers: { 'User-Agent': 'Dizo-Diag' } }, (res) => {
+            res.resume();
+            resolve(`${res.statusCode} ${res.headers['content-type'] ?? ''}`);
+          });
+          req.on('timeout', () => req.destroy(new Error('timeout')));
+          req.on('error', reject);
         });
-        req.on('timeout', () => req.destroy(new Error('timeout')));
-        req.on('error', reject);
-      });
-      row.httpsGet = r;
-    } catch (e) {
-      row.httpsGet = 'ERR ' + describe(e);
+        row.httpsGet = r;
+      } catch (e) {
+        row.httpsGet = 'ERR ' + describe(e);
+      }
     }
     try {
       const lines = [
@@ -108,6 +138,23 @@ const result = await app.evaluate(async ({ app, net }) => {
     }
     out.probes[url] = row;
   }
+  // Manual redirect behaviour per stack.
+  for (const [name, fn] of [
+    ['nodeFetch', (u, i) => fetch(u, i)],
+    ['netFetch', (u, i) => net.fetch(u, i)],
+  ]) {
+    try {
+      const r = await fn(`${localBase}/redir`, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+      out[`redirect_${name}`] = `${r.status} location=${r.headers.get('location')}`;
+      try {
+        await r.body?.cancel();
+      } catch {
+        /* ignore */
+      }
+    } catch (e) {
+      out[`redirect_${name}`] = 'ERR ' + describe(e);
+    }
+  }
   // System proxy / DNS sanity (read-only).
   try {
     out.proxy = cp.spawnSync('/usr/sbin/scutil', ['--proxy'], { encoding: 'utf8', timeout: 5000 }).stdout?.trim();
@@ -120,8 +167,56 @@ const result = await app.evaluate(async ({ app, net }) => {
     out.dns = 'ERR ' + describe(e);
   }
   return out;
-});
+}, localBase);
 
-console.log(JSON.stringify(result, null, 2));
-void urls;
+const page = await app.firstWindow({ timeout: 30_000 });
+await page.waitForLoadState('domcontentloaded');
+
+const ui = await page.evaluate(async (localBase) => {
+  const bridge = window.dizo;
+  const out = { bridge: !!bridge };
+  if (!bridge) return out;
+  try {
+    const b = await bridge.bootstrap();
+    out.bootstrap = { version: b.appInfo?.version, platform: b.appInfo?.platform, servers: b.servers?.length ?? 0 };
+  } catch (e) {
+    out.bootstrapError = String(e);
+  }
+  const cases = [
+    { name: 'local-http-allowed', input: { url: `${localBase}/sub`, name: 'Local', allowInsecureHttp: true } },
+    { name: 'local-http-blocked', input: { url: `${localBase}/sub`, name: 'LocalBlocked', allowInsecureHttp: false } },
+    { name: 'local-redirect-allowed', input: { url: `${localBase}/redir`, name: 'LocalRedir', allowInsecureHttp: true } },
+    { name: 'public-https-fixture', input: { url: 'https://raw.githubusercontent.com/doctorBax/dizo/master/tests/fixtures/subscription-test.txt', name: 'GitHubHTTPS' } },
+    { name: 'https-html-not-sub', input: { url: 'https://example.com/', name: 'Html' } },
+    { name: 'https-self-signed', input: { url: 'https://self-signed.badssl.com/', name: 'SelfSigned' } },
+    { name: 'https-expired-cert', input: { url: 'https://expired.badssl.com/', name: 'Expired' } },
+    { name: 'https-dns-fail', input: { url: 'https://does-not-exist.invalid/sub', name: 'DnsFail' } },
+  ];
+  out.cases = {};
+  for (const c of cases) {
+    try {
+      const res = await bridge.command({ type: 'addSubscription', input: c.input });
+      out.cases[c.name] = res.ok ? { ok: true, data: res.data ?? null } : { ok: false, error: res.error };
+    } catch (e) {
+      out.cases[c.name] = { threw: String(e) };
+    }
+  }
+  try {
+    const b2 = await bridge.bootstrap();
+    out.after = { subscriptions: b2.subscriptions?.length ?? 0, servers: b2.servers?.length ?? 0 };
+  } catch (e) {
+    out.afterError = String(e);
+  }
+  try {
+    const logs = await bridge.command({ type: 'getLogs' });
+    const lines = Array.isArray(logs.data) ? logs.data : [];
+    out.appLogs = lines.filter((l) => /subscription|fetch|error/i.test(`${l.level} ${l.message ?? l.msg ?? ''}`)).slice(-30);
+  } catch (e) {
+    out.logsError = String(e);
+  }
+  return out;
+}, localBase);
+
+console.log(JSON.stringify({ ...result, ui, mainStdout, mainStderr }, null, 2));
 await app.close();
+server.close();
