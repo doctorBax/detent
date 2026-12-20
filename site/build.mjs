@@ -1,6 +1,7 @@
 // Static site builder for the Dizo website (RU + EN) → site/dist.
 // Run: node site/build.mjs
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ru from './content/ru.mjs';
@@ -85,8 +86,16 @@ function renderFootnotes(c) {
   </section>`;
 }
 
+// Cache-bust the two unhashed assets GitHub Pages caches for 10 minutes.
+const ASSET_V = createHash('sha256')
+  .update(readFileSync(path.join(HERE, 'assets', 'styles.css')))
+  .update(readFileSync(path.join(HERE, 'assets', 'site.js')))
+  .digest('hex')
+  .slice(0, 8);
+
 function relAsset(lang, file) {
-  return `${lang === 'en' ? '../' : ''}assets/${file}`;
+  const q = file === 'styles.css' || file === 'site.js' ? `?v=${ASSET_V}` : '';
+  return `${lang === 'en' ? '../' : ''}assets/${file}${q}`;
 }
 
 function layout(lang, page, content, body, bodyClass = '') {

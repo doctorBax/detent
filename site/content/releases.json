@@ -1,5 +1,36 @@
 [
   {
+    "tag": "v0.1.15",
+    "name": "Dizo 0.1.15",
+    "version": "0.1.15",
+    "publishedAt": "2026-12-20T21:19:10Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.15",
+    "prerelease": false,
+    "body": "Dizo 0.1.15 — прямоугольное окно на ПК, крупнее интерфейс и чистые телефонные экраны\n\n- Windows/macOS: приложение открывается в прямоугольном окне 1120×760, базовый масштаб интерфейса увеличен до 120% — широкий экран с боковым рельсом стал удобнее.\n- Android: убрана маленькая надпись `dizo` вверху экрана; на телефоне остаются только чип «Авто» и контент.\n- Сайт https://doctorbax.github.io/dizo/ обновлён: RU/EN, светлые и тёмные скриншоты в рамке iPhone 18 Pro (1206×2622, с учётом Dynamic Island), плавная смена темы и скролла, сноски вместо длинных подписей.\n- Включает исправления 0.1.14: импорт авто-балансера Happ, видимая кнопка «Настройки подписки» и иконка Windows в виде шара с `:D` на прозрачном фоне.\n- Проверки: `npm run typecheck`, 120 юнит-тестов, Android mock e2e 16/16.\n\n- Windows: `Dizo-Setup-0.1.15.exe`\n- Android: `Dizo-android-0.1.15.apk` (versionCode 16, versionName 0.1.15)\n- macOS: `Dizo-0.1.15-arm64.dmg` / `Dizo-0.1.15-x64.dmg` (собираются workflow и прикрепляются к релизу; подпись ad-hoc — при первом запуске «Всё равно открыть»).\n",
+    "assets": [
+      {
+        "name": "Dizo-0.1.15-arm64.dmg",
+        "size": 150716862,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.15/Dizo-0.1.15-arm64.dmg"
+      },
+      {
+        "name": "Dizo-0.1.15-x64.dmg",
+        "size": 161335224,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.15/Dizo-0.1.15-x64.dmg"
+      },
+      {
+        "name": "Dizo-android-0.1.15.apk",
+        "size": 42087263,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.15/Dizo-android-0.1.15.apk"
+      },
+      {
+        "name": "Dizo-Setup-0.1.15.exe",
+        "size": 143416753,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.15/Dizo-Setup-0.1.15.exe"
+      }
+    ]
+  },
+  {
     "tag": "v0.1.14",
     "name": "Dizo 0.1.14",
     "version": "0.1.14",
