@@ -403,6 +403,28 @@ button.chip:active {
 
 /* ---------- Capsule control (thumb placement): glossy full-width pill ---------- */
 
+/* Registered so the capsule palette cross-fades instead of snapping between grey and accent. */
+@property --pill-1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #55565d;
+}
+@property --pill-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #44454c;
+}
+@property --pill-3 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #35363c;
+}
+@property --pill-4 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #141518;
+}
+
 .capsule-ctl {
   --pill-1: #55565d;
   --pill-2: #44454c;
@@ -439,7 +461,11 @@ button.chip:active {
   transition:
     transform var(--dur-1) var(--ease),
     opacity var(--dur-2) var(--ease),
-    filter var(--dur-2) var(--ease);
+    filter var(--dur-2) var(--ease),
+    --pill-1 420ms var(--ease),
+    --pill-2 420ms var(--ease),
+    --pill-3 420ms var(--ease),
+    --pill-4 420ms var(--ease);
 }
 .capsule-ctl > * {
   position: relative;
@@ -517,6 +543,17 @@ button.chip:active {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  animation: capsule-label-in 320ms var(--ease-ios) both;
+}
+@keyframes capsule-label-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* ---------- Ping readout ---------- */
@@ -1226,6 +1263,12 @@ button.chip:active {
 /* Local reduced-motion guard (mirrors the global one in base.css for per-file audits). */
 @media (prefers-reduced-motion: reduce) {
   .round-ctl__ring {
+    animation: none;
+  }
+  .capsule-ctl {
+    transition: none;
+  }
+  .capsule-ctl__label {
     animation: none;
   }
 }

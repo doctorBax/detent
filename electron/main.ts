@@ -1,11 +1,12 @@
 // Electron main process: protocol, single instance, window, tray, IPC, power events, lifecycle.
-import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, shell, Tray, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, shell, Tray, ipcMain } from 'electron';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AppController } from './controller';
 import { trayIconName } from './tray-state';
+import { installTrayMenuGuard } from './tray-guard';
 import type { AppSettings, RendererCommand, TunnelSnapshot } from '../shared/types';
 
 const APP_ID = 'com.detent.app';
@@ -44,9 +45,11 @@ let tray: Tray | null = null;
 let isQuitting = false;
 let shuttingDown = false;
 let trayTipTimer: NodeJS.Timeout | null = null;
-let trayRebuildCounter = 0;
-let trayRefreshTimer: NodeJS.Timeout | null = null;
 let trayIconKey = '';
+let trayTipLast = '';
+let lastTrayMenuAt = 0;
+let lastTrayMenuPoint = { x: Number.NaN, y: Number.NaN };
+let trayMenuRef: Menu | null = null;
 let currentSettings: AppSettings | null = null;
 
 function resourcesDir(): string {
@@ -214,23 +217,21 @@ async function bootstrapApp(): Promise<void> {
   controller.on('snapshot', (s: TunnelSnapshot) => {
     send('detent:snapshot', s);
     updateTrayIcon(iconsDir);
-    scheduleTrayRefresh(s);
   });
   controller.on('ping', (p) => {
     send('detent:ping', p);
-    scheduleTrayRefresh(controller!.engine.getSnapshot());
   });
   controller.on('traffic', (t) => send('detent:traffic', t));
   controller.on('data', (d: { settings: AppSettings }) => {
     currentSettings = d.settings;
     send('detent:data', d);
     updateTrayIcon(iconsDir);
-    scheduleTrayRefresh(controller!.engine.getSnapshot(), true);
   });
   controller.on('progress', (p) => send('detent:progress', p));
   controller.on('windowTheme', (theme: 'dark' | 'light') => applyWindowTheme(theme));
 
   // ---- window ----
+  installTrayMenuGuard(binDir);
   createWindow(iconsDir);
   createTray(iconsDir);
 
@@ -239,7 +240,6 @@ async function bootstrapApp(): Promise<void> {
   powerMonitor.on('lock-screen', () => controller?.network.pause());
   powerMonitor.on('resume', () => {
     controller?.network.resume(2200);
-    scheduleTrayRefresh(controller!.engine.getSnapshot(), true);
   });
   powerMonitor.on('unlock-screen', () => controller?.network.resume(1500));
   nativeTheme.on('updated', () => updateTrayIcon(iconsDir));
@@ -258,14 +258,12 @@ async function bootstrapApp(): Promise<void> {
       tip = `Detent · ${phaseLabelRu(s)}`;
     }
     try {
-      tray.setToolTip(tip);
+      if (tip !== trayTipLast) {
+        tray.setToolTip(tip);
+        trayTipLast = tip;
+      }
     } catch {
       /* ignore */
-    }
-    trayRebuildCounter++;
-    if (trayRebuildCounter >= 15 && (s.phase === 'connected' || s.phase === 'degraded')) {
-      trayRebuildCounter = 0;
-      refreshTrayMenu(s);
     }
   }, 1000);
 
@@ -406,37 +404,34 @@ function createTray(iconsDir: string): void {
     tray = new Tray(img.isEmpty() ? path.join(iconsDir, 'tray-light.ico') : img);
     trayIconKey = img.isEmpty() ? '' : iconPath;
     tray.setToolTip('Detent');
+    trayTipLast = 'Detent';
     tray.on('click', () => {
       if (win && win.isVisible() && !win.isMinimized()) win.hide();
       else showWindow();
     });
     tray.on('double-click', () => showWindow());
-    refreshTrayMenu(controller!.engine.getSnapshot());
+    // The menu is built and popped manually on right-click instead of tray.setContextMenu():
+    // MyDockFinder sends two right-click notifications (~110 ms apart); swallowing the repeat at
+    // the same point keeps the menu from being torn down and re-created. The native guard addon
+    // keeps the popup where it was created instead of letting the shell move it.
+    tray.on('right-click', () => {
+      if (!tray || tray.isDestroyed() || !controller) return;
+      const now = Date.now();
+      const pt = screen.getCursorScreenPoint();
+      if (now - lastTrayMenuAt < 450 && Math.abs(pt.x - lastTrayMenuPoint.x) <= 32 && Math.abs(pt.y - lastTrayMenuPoint.y) <= 32) return;
+      lastTrayMenuAt = now;
+      lastTrayMenuPoint = pt;
+      // Keep the Menu object alive while the native popup runs.
+      trayMenuRef = buildTrayMenu(controller.engine.getSnapshot());
+      tray.popUpContextMenu(trayMenuRef);
+    });
   } catch (e) {
     console.error('tray creation failed', e);
   }
 }
 
-function scheduleTrayRefresh(_s: TunnelSnapshot, force = false): void {
-  if (!tray || tray.isDestroyed() || !controller) return;
-  if (force) {
-    if (trayRefreshTimer) {
-      clearTimeout(trayRefreshTimer);
-      trayRefreshTimer = null;
-    }
-    refreshTrayMenu(controller.engine.getSnapshot());
-    return;
-  }
-  if (trayRefreshTimer) return; // coalesce bursts
-  trayRefreshTimer = setTimeout(() => {
-    trayRefreshTimer = null;
-    if (controller && tray && !tray.isDestroyed()) refreshTrayMenu(controller.engine.getSnapshot());
-  }, 120);
-}
-
-function refreshTrayMenu(s: TunnelSnapshot): void {
-  if (!tray || tray.isDestroyed() || !controller) return;
-  const ctrl = controller;
+function buildTrayMenu(s: TunnelSnapshot): Menu {
+  const ctrl = controller!;
   const active = ['connecting', 'connected', 'degraded', 'switching', 'reconnecting', 'waiting-network'].includes(s.phase);
   const statusLabel = s.phase === 'connected' || s.phase === 'degraded' || s.phase === 'switching' ? `${phaseLabelRu(s)} · ${fmtTimer(sessionElapsed(s))}` : phaseLabelRu(s);
 
@@ -479,7 +474,7 @@ function refreshTrayMenu(s: TunnelSnapshot): void {
       },
     },
   ];
-  tray.setContextMenu(Menu.buildFromTemplate(template));
+  return Menu.buildFromTemplate(template);
 }
 
 let elevating = false;

@@ -35,8 +35,8 @@
 
 | Платформа | Файл |
 | --- | --- |
-| Windows (x64) | `Detent-Setup-0.1.3.exe` |
-| Android (arm64-v8a, armeabi-v7a) | `Detent-android-0.1.3.apk` |
+| Windows (x64) | `Detent-Setup-0.1.4.exe` |
+| Android (arm64-v8a, armeabi-v7a) | `Detent-android-0.1.4.apk` |
 
 - Установщик Windows не подписан сертификатом: SmartScreen может показать предупреждение — выберите «Подробнее → Выполнить в любом случае».
 - APK подписан собственным ключом и не публикуется в Google Play. При установке разрешите установку из неизвестных источников.

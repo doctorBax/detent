@@ -152,7 +152,9 @@ export function CapsuleControl({
       disabled={tunnel.phase === 'disconnecting'}
       aria-label={text}
     >
-      <span className="capsule-ctl__label">{text}</span>
+      <span className="capsule-ctl__label" key={text}>
+        {text}
+      </span>
     </button>
   );
 }

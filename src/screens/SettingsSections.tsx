@@ -74,7 +74,7 @@ export function SettingsConnection() {
   const patch = usePatch();
 
   return (
-    <SectionPush title={t('settings.sectionConnection')} back={t('settings.title')} onBack={() => store.push(null)}>
+    <SectionPush title={t('settings.sectionConnection')} back={t('action.back')} onBack={() => store.push(null)}>
       <div className="group">
         {!android && (
           <div className="setting-block">
@@ -141,7 +141,7 @@ export function SettingsRouting() {
   const open = (p: Pushed) => store.push(p);
 
   return (
-    <SectionPush title={t('settings.sectionRouting')} back={t('settings.title')} onBack={() => store.push(null)}>
+    <SectionPush title={t('settings.sectionRouting')} back={t('action.back')} onBack={() => store.push(null)}>
       <div className="group" role="radiogroup" aria-label={t('settings.routingMode')}>
         {ROUTING_MODES.map((m) => {
           const active = settings.routingMode === m;
@@ -199,7 +199,7 @@ export function SettingsAppearance() {
   const patch = usePatch();
 
   return (
-    <SectionPush title={t('settings.sectionAppearance')} back={t('settings.title')} onBack={() => store.push(null)}>
+    <SectionPush title={t('settings.sectionAppearance')} back={t('action.back')} onBack={() => store.push(null)}>
       <div className="group">
         <div className="setting-block">
           <div className="setting-block__title">{t('settings.theme')}</div>
@@ -274,7 +274,7 @@ export function SettingsApp() {
   const patch = usePatch();
 
   return (
-    <SectionPush title={t('settings.sectionApp')} back={t('settings.title')} onBack={() => store.push(null)}>
+    <SectionPush title={t('settings.sectionApp')} back={t('action.back')} onBack={() => store.push(null)}>
       <div className="group">
         <div className="row-tap">
           <div className="row-tap__label">
@@ -328,7 +328,7 @@ export function SettingsData() {
   };
 
   return (
-    <SectionPush title={t('settings.sectionData')} back={t('settings.title')} onBack={() => store.push(null)}>
+    <SectionPush title={t('settings.sectionData')} back={t('action.back')} onBack={() => store.push(null)}>
       <div className="group">
         <button type="button" className="row-tap" onClick={() => void onExport()}>
           <Icon name="arrow-down" size={18} className="dim" />
@@ -431,7 +431,7 @@ export function SettingsAbout() {
   };
 
   return (
-    <SectionPush title={t('settings.sectionAbout')} back={t('settings.title')} onBack={() => store.push(null)}>
+    <SectionPush title={t('settings.sectionAbout')} back={t('action.back')} onBack={() => store.push(null)}>
       <div className="about-orb-wrap">
         <button
           type="button"

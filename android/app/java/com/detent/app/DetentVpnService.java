@@ -337,7 +337,6 @@ public class DetentVpnService extends VpnService implements CommandServerHandler
         b.setSmallIcon(R.drawable.ic_stat_detent)
                 .setContentTitle(name.isEmpty() ? "Detent" : name)
                 .setContentText(stateLabel())
-                .setSubText("Detent")
                 .setContentIntent(pi)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
