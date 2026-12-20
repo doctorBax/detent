@@ -491,6 +491,8 @@ export interface DizoBridge {
   isElectron: true;
   bootstrap(): Promise<Bootstrap>;
   command(cmd: RendererCommand): Promise<CommandResult>;
+  /** Read text from the OS clipboard (used by the paste buttons in forms). */
+  readClipboard(): Promise<string>;
   onSnapshot(cb: (s: TunnelSnapshot) => void): () => void;
   onPing(cb: (p: PingState) => void): () => void;
   onTraffic(cb: (t: TrafficState) => void): () => void;

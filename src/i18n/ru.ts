@@ -27,6 +27,7 @@ export const ru = {
   'action.add': 'Добавить',
   'action.delete': 'Удалить',
   'action.copy': 'Копировать',
+  'action.paste': 'Вставить',
   'action.copied': 'Скопировано',
   'action.refresh': 'Обновить',
   'action.close': 'Закрыть',

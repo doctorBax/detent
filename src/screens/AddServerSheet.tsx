@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ImportResult, UaPreset } from '@shared/types';
 import { Icon } from '../components/Icon';
 import { Sheet, usePresence } from '../components/overlays';
+import { PasteButton } from '../components/PasteButton';
 import { Segmented, Spinner, Switch } from '../components/ui';
 import { useI18n } from '../i18n';
 import { errorText } from '../lib/errors';
@@ -180,6 +181,7 @@ function SubForm() {
         <div className="field__box">
           <Icon name="link" size={17} className="dim3" />
           <input id="sub-url" type="url" inputMode="url" spellCheck={false} autoComplete="off" placeholder={t('add.subUrlPh')} value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void submit()} />
+          <PasteButton label={t('action.paste')} onPaste={(v) => setUrl(v.trim())} />
         </div>
       </div>
       <div className="field">
@@ -188,6 +190,7 @@ function SubForm() {
         </label>
         <div className="field__box">
           <input id="sub-name" type="text" placeholder={t('add.subNamePh')} value={name} onChange={(e) => setName(e.target.value)} />
+          <PasteButton label={t('action.paste')} onPaste={(v) => setName(v.trim())} />
         </div>
       </div>
 
@@ -306,6 +309,7 @@ function LinksForm() {
         </label>
         <div className="field__box">
           <textarea id="links-ta" spellCheck={false} placeholder={t('add.linksPh')} value={text} onChange={(e) => setText(e.target.value)} rows={7} />
+          <PasteButton label={t('action.paste')} onPaste={(v) => setText(v)} />
         </div>
       </div>
       {error && <div className="field__error">{error}</div>}
@@ -367,6 +371,7 @@ function ManualForm() {
         </label>
         <div className="field__box">
           <textarea id="manual-ta" spellCheck={false} placeholder={t('add.manualHint')} value={text} onChange={(e) => setText(e.target.value)} rows={6} />
+          <PasteButton label={t('action.paste')} onPaste={(v) => setText(v)} />
         </div>
       </div>
       <div className="field">
@@ -375,6 +380,7 @@ function ManualForm() {
         </label>
         <div className="field__box">
           <input id="manual-name" type="text" placeholder={t('add.manualNamePh')} value={name} onChange={(e) => setName(e.target.value)} />
+          <PasteButton label={t('action.paste')} onPaste={(v) => setName(v.trim())} />
         </div>
       </div>
       {error && <div className="field__error">{error}</div>}

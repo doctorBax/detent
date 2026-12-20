@@ -28,6 +28,7 @@ export const en: Record<DictKey, string> = {
   'action.add': 'Add',
   'action.delete': 'Delete',
   'action.copy': 'Copy',
+  'action.paste': 'Paste',
   'action.copied': 'Copied',
   'action.refresh': 'Refresh',
   'action.close': 'Close',

@@ -1164,6 +1164,38 @@ button.chip:active {
 .field__box textarea::placeholder {
   color: var(--text-3);
 }
+.field__paste {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.field__paste:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.field__paste:active {
+  transform: scale(0.96);
+}
+.field__paste:disabled {
+  opacity: 0.5;
+}
+.field__box textarea + .field__paste {
+  align-self: flex-start;
+  margin-top: 8px;
+}
 .field__hint {
   font-size: 12px;
   line-height: 16px;

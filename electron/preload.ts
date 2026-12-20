@@ -10,6 +10,7 @@ function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
 const bridge: DizoBridge = {
   isElectron: true,
   bootstrap: () => ipcRenderer.invoke('dizo:bootstrap') as Promise<Bootstrap>,
+  readClipboard: () => ipcRenderer.invoke('dizo:clipboard-read') as Promise<string>,
   command: (cmd: RendererCommand) => ipcRenderer.invoke('dizo:command', cmd) as Promise<CommandResult>,
   onSnapshot: (cb: (s: TunnelSnapshot) => void) => subscribe('dizo:snapshot', cb),
   onPing: (cb: (p: PingState) => void) => subscribe('dizo:ping', cb),

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Subscription, UaPreset } from '@shared/types';
 import { Icon } from '../components/Icon';
 import { Sheet, usePresence } from '../components/overlays';
+import { PasteButton } from '../components/PasteButton';
 import { Spinner, Switch } from '../components/ui';
 import { useI18n } from '../i18n';
 import { errorText } from '../lib/errors';
@@ -82,6 +83,7 @@ function SubSettingsForm({ sub, onClose }: { sub: Subscription; onClose: () => v
         <div className="field__box">
           <Icon name="link" size={17} className="dim3" />
           <input id="sub-edit-url" type="url" inputMode="url" spellCheck={false} autoComplete="off" placeholder={t('add.subUrlPh')} value={url} onChange={(e) => setUrl(e.target.value)} />
+          <PasteButton label={t('action.paste')} onPaste={(v) => setUrl(v.trim())} />
         </div>
       </div>
       <div className="field">
@@ -90,6 +92,7 @@ function SubSettingsForm({ sub, onClose }: { sub: Subscription; onClose: () => v
         </label>
         <div className="field__box">
           <input id="sub-edit-name" type="text" placeholder={t('add.subNamePh')} value={name} onChange={(e) => setName(e.target.value)} />
+          <PasteButton label={t('action.paste')} onPaste={(v) => setName(v.trim())} />
         </div>
       </div>
 

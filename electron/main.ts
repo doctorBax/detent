@@ -1,5 +1,5 @@
 // Electron main process: protocol, single instance, window, tray, IPC, power events, lifecycle.
-import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, shell, Tray, ipcMain } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, shell, Tray, ipcMain } from 'electron';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -211,6 +211,7 @@ async function bootstrapApp(): Promise<void> {
 
   // ---- IPC ----
   ipcMain.handle('dizo:bootstrap', () => controller!.getBootstrap());
+  ipcMain.handle('dizo:clipboard-read', () => clipboard.readText());
   ipcMain.handle('dizo:command', async (_e, cmd: RendererCommand) => {
     // E2E-only hook: lets the automated suite exercise the real tray "Quit" path.
     if (process.env.DIZO_E2E === '1' && (cmd as { type?: string } | null)?.type === 'appQuit') {
