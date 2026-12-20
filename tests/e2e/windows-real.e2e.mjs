@@ -491,7 +491,7 @@ async function main() {
     const req = sub.state.requests.find((r) => r.path === '/sub');
     assert(!!req, 'subscription server received the request');
     assert(String(req.headers['user-agent'] || '').startsWith('Detent/'), `UA preset detent, got ${req.headers['user-agent']}`);
-    assert(!req.headers['x-hwid'], 'no HWID header when toggle off');
+    assert(typeof req.headers['x-hwid'] === 'string' && req.headers['x-hwid'].length === 16, `HWID header sent by default, got ${req.headers['x-hwid']}`);
     log(`   ids A=${ids.a} B=${ids.b} ua="${req.headers['user-agent']}"`);
     // After a successful add from the empty Home the app lands on the Servers screen.
     await page.waitForSelector('.push__title');

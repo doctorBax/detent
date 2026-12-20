@@ -540,11 +540,13 @@
   overflow: hidden;
   padding: 6px;
   margin: -6px;
+  flex: none;
 }
 .add-panel__inner {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: none;
   animation: add-panel-in 240ms var(--ease-out) both;
 }
 @keyframes add-panel-in {
@@ -573,13 +575,17 @@
 }
 .form__collapse {
   display: grid;
+  /* Collapse the extra flex gap while closed so mounting/unmounting never snaps the sheet. */
+  margin-top: -14px;
 }
 .form__collapse[data-state='open'] {
   grid-template-rows: 1fr;
+  margin-top: 0;
   animation: form-open 280ms var(--ease-ios) both;
 }
 .form__collapse[data-state='closed'] {
   grid-template-rows: 0fr;
+  margin-top: -14px;
   animation: form-close 260ms var(--ease-ios) both;
 }
 .form__collapse__inner {
@@ -589,20 +595,24 @@
 @keyframes form-open {
   from {
     grid-template-rows: 0fr;
+    margin-top: -14px;
     opacity: 0.4;
   }
   to {
     grid-template-rows: 1fr;
+    margin-top: 0;
     opacity: 1;
   }
 }
 @keyframes form-close {
   from {
     grid-template-rows: 1fr;
+    margin-top: 0;
     opacity: 1;
   }
   to {
     grid-template-rows: 0fr;
+    margin-top: -14px;
     opacity: 0;
   }
 }

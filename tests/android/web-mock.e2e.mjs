@@ -87,7 +87,7 @@ const MOCK_INIT = `
     httpCalls: [], vpnStarts: [], vpnStops: 0, probes: [], deletes: [], clipboard: '', healthFail: false, serverNames: [],
     connections: ${JSON.stringify(INIT_CONNS)}, downloadTotal: 1073741824, uploadTotal: 52428800,
     themes: [], openUrls: [], exited: false,
-    info: { version: '0.1.4', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
+    info: { version: '0.1.5', coreVersion: '1.14.9', filesDir: '/data/user/0/com.detent.app/files', sdkInt: 34, locale: 'ru-RU', model: 'Mock' },
   };
   window.__test = test;
   window.__detentTestHooks = { healthFirstMs: 150, healthIntervalMs: 500, healthRetryMs: 40, failoverCooldownMs: 0, trafficPollMs: 120, networkCooldownMs: 700 };
@@ -213,7 +213,7 @@ try {
     await page.fill('#sub-url', 'sub.example/sub');
     await page.locator('.form__disclosure').click();
     await page.locator('.switch[aria-label="Разрешить HTTP"]').click();
-    await page.locator('.switch[aria-label="Передавать HWID"]').click();
+    assert((await page.locator('.switch[aria-label="Передавать HWID"]').getAttribute('aria-checked')) === 'true', 'send HWID defaults on');
     assert((await page.locator('#sub-int').inputValue()) === '24', 'auto-update interval defaults to 24 h');
     await page.locator('.sheet .btn--primary').click();
     await waitFor(async () => (await page.locator('.srv-row').count()) === 2, 'two server rows after add');
@@ -225,7 +225,7 @@ try {
   await step('3. subscription headers/HWID, rows, quota, probe keep-alive config/targets', async () => {
     const call = await page.evaluate(() => window.__test.httpCalls.find((c) => c.kind === 'sub'));
     assert(call.url === 'https://sub.example/sub', `normalized url: ${call.url}`);
-    assert(/^Detent\/0\.1\.4/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
+    assert(/^Detent\/0\.1\.5/.test(call.headers['User-Agent']), `UA: ${call.headers['User-Agent']}`);
     assert(typeof call.headers['x-hwid'] === 'string' && call.headers['x-hwid'].length === 16, 'hwid header sent');
     assert((await txt('.sub-head__name')) === 'Моя подписка', 'title from profile-title base64');
     const meta = await txt('.sub-head__usage-text');

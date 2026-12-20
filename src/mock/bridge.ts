@@ -311,7 +311,7 @@ export function createMockBridge(): DetentBridge {
         tunnel: snapshot,
         ping,
         traffic: { ...traffic },
-        appInfo: { version: '0.1.4', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Detent', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
+        appInfo: { version: '0.1.5', coreVersion: '1.14.9', platform: 'win32', dataDir: 'C:\\Users\\user\\AppData\\Roaming\\Detent', systemLocale: params.get('lang') === 'en' ? 'en-US' : 'ru-RU', isElevated: false },
         rules: RULES,
       };
     },
@@ -433,7 +433,7 @@ export function createMockBridge(): DetentBridge {
           if (!inp.url || !/^https?:\/\//.test(inp.url)) return { ok: false, error: 'Некорректная ссылка' };
           await new Promise((r) => setTimeout(r, 900));
           const id = `sub-${Date.now()}`;
-          subscriptions.push({ id, name: inp.name || 'Новая подписка', url: inp.url, userAgentPreset: inp.userAgentPreset ?? 'detent', customUserAgent: inp.customUserAgent ?? null, sendHwid: !!inp.sendHwid, allowInsecureHttp: !!inp.allowInsecureHttp, autoUpdate: inp.autoUpdate ?? true, updateIntervalMin: inp.updateIntervalMin ?? 24, lastUpdatedAt: Date.now(), lastError: null, expireAt: null, totalBytes: null, usedBytes: null });
+          subscriptions.push({ id, name: inp.name || 'Новая подписка', url: inp.url, userAgentPreset: inp.userAgentPreset ?? 'detent', customUserAgent: inp.customUserAgent ?? null, sendHwid: inp.sendHwid !== false, allowInsecureHttp: !!inp.allowInsecureHttp, autoUpdate: inp.autoUpdate ?? true, updateIntervalMin: inp.updateIntervalMin ?? 24, lastUpdatedAt: Date.now(), lastError: null, expireAt: null, totalBytes: null, usedBytes: null });
           servers.unshift({ id: `${id}-1`, subscriptionId: id, name: '🇩🇪 Германия, Новый-1', type: 'vless', server: 'new1.example.com', port: 443, outbound: {}, pinned: false, hidden: false, order: 0, lastUsedAt: null, lastDelayMs: null, lastProbeAt: null, countryCode: 'DE' });
           emitData();
           return { ok: true, data: { added: 1, skipped: 0, subscriptionId: id } };
@@ -518,7 +518,7 @@ export function createMockBridge(): DetentBridge {
         case 'checkUpdate':
           return {
             ok: true,
-            data: { current: '0.1.4', latest: '0.1.4', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
+            data: { current: '0.1.5', latest: '0.1.5', available: false, url: null, assetUrl: null, assetName: null, notes: null, error: null },
           };
         case 'installUpdate':
           return { ok: true };

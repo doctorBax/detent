@@ -243,7 +243,7 @@ export function createAndroidBridge(): DetentBridge {
   // right after our own vpnStart must not trigger another reconnect (infinite loop).
   const NETWORK_RECONNECT_COOLDOWN_MS = hookNum('networkCooldownMs', 5000);
 
-  let info: NativeInfo = { version: '0.1.4', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
+  let info: NativeInfo = { version: '0.1.5', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
 
   // ------------------------------------------------------------------ persisted data
 
@@ -1677,7 +1677,7 @@ export function createAndroidBridge(): DetentBridge {
 
   function appInfo(): AppInfo {
     return {
-      version: info.version || '0.1.4',
+      version: info.version || '0.1.5',
       coreVersion: info.coreVersion || null,
       platform: 'android',
       dataDir: info.filesDir || '',
@@ -1743,7 +1743,7 @@ export function createAndroidBridge(): DetentBridge {
   }
 
   async function checkUpdateCmd(): Promise<CommandResult> {
-    const current = info.version || '0.1.4';
+    const current = info.version || '0.1.5';
     const base: UpdateInfo = {
       current,
       latest: current,

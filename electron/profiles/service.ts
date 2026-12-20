@@ -110,7 +110,7 @@ export function newSubscriptionRecord(input: { url: string; name?: string; userA
     url: input.url,
     userAgentPreset: input.userAgentPreset ?? 'detent',
     customUserAgent: input.customUserAgent ?? null,
-    sendHwid: !!input.sendHwid,
+    sendHwid: input.sendHwid !== false,
     allowInsecureHttp: !!input.allowInsecureHttp,
     autoUpdate: input.autoUpdate !== false,
     updateIntervalMin: Math.max(1, Math.min(MAX_UPDATE_INTERVAL_MIN, Math.round(input.updateIntervalMin ?? 24 * 60))),

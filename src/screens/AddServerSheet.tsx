@@ -122,7 +122,7 @@ function SubForm() {
   const [advanced, setAdvanced] = useState(false);
   const [preset, setPreset] = useState<UaPreset>('detent');
   const [customUa, setCustomUa] = useState('');
-  const [hwid, setHwid] = useState(false);
+  const [hwid, setHwid] = useState(true);
   const [allowHttp, setAllowHttp] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(true);
   const [interval, setIntervalH] = useState('24');
