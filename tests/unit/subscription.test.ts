@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import {
   SubscriptionFetchError,
   fetchSubscription,
+  fetchSubscriptionParsed,
   normalizeSubUrl,
   parseSubscriptionMeta,
 } from '../../electron/profiles/subscription';
@@ -164,5 +165,71 @@ describe('parseSubscriptionMeta', () => {
     expect(meta.totalBytes).toBe(1000);
     expect(meta.expireAt).toBe(1900000000);
     expect(meta.updateIntervalMin).toBe(1440);
+  });
+});
+
+
+describe('fetchSubscriptionParsed auto-balancer fallback', () => {
+  const UUID = 'bf000d23-0752-40b4-affe-68f7707a9661';
+  const link = (name: string) => `vless://${UUID}@vpn.example.com:443?security=tls&sni=vpn.example.com&type=ws&path=%2F${name}&host=vpn.example.com#${encodeURIComponent(name)}`;
+  const plain = Buffer.from(`${link('nl')}\n${link('de')}`).toString('base64');
+  const outbound = (tag: string, path: string) => ({
+    tag,
+    protocol: 'vless',
+    settings: { address: 'vpn.example.com', port: 443, id: UUID, encryption: 'none' },
+    streamSettings: { network: 'ws', security: 'tls', tlsSettings: { serverName: 'vpn.example.com' }, wsSettings: { host: 'vpn.example.com', path } },
+  });
+  const happJson = JSON.stringify([
+    {
+      remarks: 'Auto',
+      outbounds: [outbound('bal-1-vless', '/nl'), outbound('bal-1-vless-2', '/de'), { tag: 'direct', protocol: 'freedom', settings: {} }],
+      routing: {
+        balancers: [{ tag: 'balancer', selector: ['bal-1-'], fallbackTag: 'bal-1-vless', strategy: { type: 'leastLoad' } }],
+        rules: [{ type: 'field', network: 'tcp,udp', balancerTag: 'balancer' }],
+      },
+    },
+    { remarks: 'NL', outbounds: [outbound('proxy', '/nl'), { tag: 'direct', protocol: 'freedom', settings: {} }], routing: { rules: [{ type: 'field', outboundTag: 'proxy' }] } },
+    { remarks: 'DE', outbounds: [outbound('proxy', '/de'), { tag: 'direct', protocol: 'freedom', settings: {} }], routing: { rules: [{ type: 'field', outboundTag: 'proxy' }] } },
+  ]);
+
+  it('retries as Happ when the Dizo response has no balancer group', async () => {
+    const seen: string[] = [];
+    const fetcher = async (_url: string, init?: RequestInit) => {
+      const ua = String((init?.headers as Record<string, string>)['User-Agent'] || '');
+      seen.push(ua);
+      return new Response(ua.startsWith('Happ/') ? happJson : plain, { status: 200, headers: { 'content-type': 'text/plain' } });
+    };
+    const r = await fetchSubscriptionParsed({ url: 'https://sub.example.com/s', userAgentPreset: 'dizo', customUserAgent: null, sendHwid: true, allowInsecureHttp: false }, identity, 'ru-RU', fetcher);
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toMatch(/^Dizo\//);
+    expect(seen[1]).toMatch(/^Happ\//);
+    expect(r.parsed.errors).toEqual([]);
+    expect(r.parsed.profiles.map((p) => p.name)).toEqual(['Auto', 'NL', 'DE']);
+    expect(r.parsed.profiles[0].group?.strategy).toBe('urltest');
+    expect(r.parsed.profiles[0].group?.outbounds).toHaveLength(2);
+  });
+
+  it('keeps the original response when the Happ retry adds nothing', async () => {
+    let calls = 0;
+    const fetcher = async () => {
+      calls++;
+      return new Response(plain, { status: 200, headers: { 'content-type': 'text/plain' } });
+    };
+    const r = await fetchSubscriptionParsed({ url: 'https://sub.example.com/s', userAgentPreset: 'dizo', customUserAgent: null, sendHwid: true, allowInsecureHttp: false }, identity, 'ru-RU', fetcher);
+    expect(calls).toBe(2);
+    expect(r.parsed.profiles).toHaveLength(2);
+    expect(r.parsed.profiles.every((p) => !p.group)).toBe(true);
+  });
+
+  it('does not retry when the user explicitly chose Happ or another preset', async () => {
+    let calls = 0;
+    const fetcher = async (_url: string, init?: RequestInit) => {
+      calls++;
+      const ua = String((init?.headers as Record<string, string>)['User-Agent'] || '');
+      return new Response(ua.startsWith('Happ/') ? happJson : plain, { status: 200, headers: { 'content-type': 'text/plain' } });
+    };
+    const r = await fetchSubscriptionParsed({ url: 'https://sub.example.com/s', userAgentPreset: 'happ', customUserAgent: null, sendHwid: true, allowInsecureHttp: false }, identity, 'ru-RU', fetcher);
+    expect(calls).toBe(1);
+    expect(r.parsed.profiles[0].group?.strategy).toBe('urltest');
   });
 });

@@ -39,7 +39,7 @@ import {
   mergeSubscriptionProfiles,
   newSubscriptionRecord,
 } from './profiles/service';
-import { fetchSubscription, normalizeSubUrl, parseSubscriptionMeta } from './profiles/subscription';
+import { fetchSubscriptionParsed, normalizeSubUrl, parseSubscriptionMeta } from './profiles/subscription';
 import { ErrorReporter } from './analytics';
 
 export interface ControllerOptions {
@@ -621,15 +621,17 @@ export class AppController extends EventEmitter implements EngineHost {
     if (!norm.ok) return { ok: false, error: norm.error };
     const draft = newSubscriptionRecord({ ...input, url: norm.url, allowInsecureHttp: allowHttp });
     let res;
+    let parsed;
     try {
-      res = await fetchSubscription(draft, this.store.dataRef.identity, this.opts.systemLocale, this.opts.httpFetch);
+      const fetched = await fetchSubscriptionParsed(draft, this.store.dataRef.identity, this.opts.systemLocale, this.opts.httpFetch);
+      res = fetched.res;
+      parsed = fetched.parsed;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       this.core.logApp('error', `subscription fetch failed: ${msg}`);
       return { ok: false, error: msg };
     }
     const meta = parseSubscriptionMeta(res.headers, res.body);
-    const parsed = parseLinks(res.body);
     if (parsed.profiles.length === 0) {
       const detail = parsed.errors[0] ? ` (${parsed.errors[0]})` : '';
       return { ok: false, error: `Серверы не найдены в ответе подписки${detail}` };
@@ -720,11 +722,12 @@ export class AppController extends EventEmitter implements EngineHost {
     const stillValid = () => epoch === this.dataEpoch && this.store.dataRef.subscriptions.includes(sub);
     this.updating.add(id);
     try {
-      const res = await fetchSubscription(sub, this.store.dataRef.identity, this.opts.systemLocale, this.opts.httpFetch);
+      const fetched = await fetchSubscriptionParsed(sub, this.store.dataRef.identity, this.opts.systemLocale, this.opts.httpFetch);
+      const res = fetched.res;
+      const parsed = fetched.parsed;
       // The subscription may have been deleted or the data replaced while the request was in flight.
       if (!stillValid()) return { ok: true };
       const meta = parseSubscriptionMeta(res.headers, res.body);
-      const parsed = parseLinks(res.body);
       if (parsed.profiles.length === 0) {
         throw new Error(parsed.errors[0] ? `Серверы не найдены (${parsed.errors[0]})` : 'Серверы не найдены в ответе');
       }

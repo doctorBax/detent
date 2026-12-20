@@ -1,8 +1,9 @@
 // Subscription HTTP fetch + metadata parsing (Chumpy-compatible spoof presets, HWID headers, userinfo).
 import { MAX_UPDATE_INTERVAL_MIN, type Subscription } from '../../shared/types';
 import type { Identity } from '../data/store';
+import { parseLinks, type ParseResult } from './links';
 
-export const DIZO_VERSION = '0.1.13';
+export const DIZO_VERSION = '0.1.14';
 export const HAPP_VERSION = '4.11.2';
 export const INCY_VERSION = '4.0.1';
 const MAX_BODY = 8 * 1024 * 1024;
@@ -220,6 +221,37 @@ export async function fetchSubscription(
     outHeaders[k.toLowerCase()] = v;
   });
   return { body, headers: outHeaders, status: res.status };
+}
+
+export interface ParsedSubscriptionFetch {
+  res: Awaited<ReturnType<typeof fetchSubscription>>;
+  parsed: ParseResult;
+}
+
+/**
+ * Some providers return a reduced link list for an unknown User-Agent, and only expose the full
+ * Xray/Happ config with the "Авто" balancer when the client identifies as Happ. Keep Dizo as the
+ * default identity, but if its response has no balancer group, retry once as Happ and prefer that
+ * response when it adds a group (or more servers).
+ */
+export async function fetchSubscriptionParsed(
+  sub: Pick<Subscription, 'url' | 'userAgentPreset' | 'customUserAgent' | 'sendHwid' | 'allowInsecureHttp'>,
+  identity: Identity,
+  locale: string,
+  fetcher: (input: string, init?: RequestInit) => Promise<Response> = (input, init) => fetch(input, init),
+): Promise<ParsedSubscriptionFetch> {
+  const res = await fetchSubscription(sub, identity, locale, fetcher);
+  const parsed = parseLinks(res.body);
+  if (sub.userAgentPreset !== 'dizo' || parsed.profiles.some((p) => p.group)) return { res, parsed };
+  try {
+    const altRes = await fetchSubscription({ ...sub, userAgentPreset: 'happ' }, identity, locale, fetcher);
+    const altParsed = parseLinks(altRes.body);
+    const better = altParsed.profiles.some((p) => p.group) || altParsed.profiles.length > parsed.profiles.length;
+    if (better && altParsed.profiles.length > 0) return { res: altRes, parsed: altParsed };
+  } catch {
+    /* keep the original response when the Happ retry fails */
+  }
+  return { res, parsed };
 }
 
 function decodeTitle(raw: string): string | null {

@@ -4,10 +4,10 @@
 //         public/favicon.png
 //         android/app/res/mipmap-*/ic_launcher[_round].png, drawable-xxxhdpi/ic_launcher_foreground.png
 //
-// Design — the Dizo orb: a glossy green glass sphere on a pure black field with a flat white
-// «:D» wrapped over the sphere (center undistorted, edges compressed & bending).
-// Desktop icons use a black rounded tile (transparent corners); Android's adaptive foreground
-// carries the orb alone (black background colour), slightly larger than the desktop proportion.
+// Design — the Dizo orb: a glossy green glass sphere with a flat white «:D» wrapped over it
+// (center undistorted, edges compressed & bending). Windows icons ship the orb alone on a
+// transparent field (≈89% of the canvas); the macOS Dock icon and Android legacy mipmaps keep the
+// black rounded tile; Android's adaptive foreground carries the orb alone on the black background.
 // Tray icons stay plain orbs (no label).
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -202,8 +202,12 @@ function orbSvg({ r = 348, tile = true, palette = PALETTES.green } = {}) {
 </svg>`;
 }
 
-// Desktop icon: rounded black tile, orb at the original proportion (68% of the tile).
+// macOS Dock icon + Android legacy launcher mipmaps: rounded black tile, orb at 68%.
 const APP_SVG = () => orbSvg({ r: 348, tile: true });
+// Windows desktop/shortcut/installer/window icon: orb alone on a transparent field, sized to fill
+// the icon grid (≈89% diameter) so it stays readable at 16–32 px in Explorer and the taskbar.
+const WIN_R = 456;
+const WIN_SVG = () => orbSvg({ r: WIN_R, tile: false });
 // Android legacy launcher mipmaps: same rounded tile, orb a touch larger.
 const ANDROID_LEGACY_SVG = () => orbSvg({ r: 372, tile: true });
 // Android adaptive foreground (108dp layer, visible 72dp): orb = 54dp → 75% of the visible area.
@@ -327,19 +331,19 @@ async function renderAppIcon(svg, r, size) {
   return iconPage.screenshot({ omitBackground: true, type: 'png', clip: { x: 0, y: 0, width: size, height: size } });
 }
 
-// ---- App icon (ico + png) ----
+// ---- App icon (Windows ICO = transparent orb; PNG for macOS Dock = black tile) ----
 const APP_R = 348;
 const appSizes = [16, 24, 32, 48, 64, 128, 256];
-const appEntries = [];
-for (const s of appSizes) appEntries.push({ size: s, png: await renderAppIcon(APP_SVG(), APP_R, s) });
-writeFileSync(path.join(OUT, 'icon.ico'), buildIco(appEntries));
+const winEntries = [];
+for (const s of appSizes) winEntries.push({ size: s, png: await renderAppIcon(WIN_SVG(), WIN_R, s) });
+writeFileSync(path.join(OUT, 'icon.ico'), buildIco(winEntries));
 writeFileSync(path.join(OUT, 'icon.png'), await renderAppIcon(APP_SVG(), APP_R, 512));
-writeFileSync(path.join(OUT, '256x256.png'), appEntries.find((e) => e.size === 256).png);
+writeFileSync(path.join(OUT, '256x256.png'), winEntries.find((e) => e.size === 256).png);
 
-// Web favicon (also prevents the dev-server 404).
+// Web favicon and site logo (also prevents the dev-server 404): the same transparent orb as Windows.
 const PUBLIC = path.resolve('public');
 mkdirSync(PUBLIC, { recursive: true });
-writeFileSync(path.join(PUBLIC, 'favicon.png'), await renderAppIcon(APP_SVG(), APP_R, 64));
+writeFileSync(path.join(PUBLIC, 'favicon.png'), await renderAppIcon(WIN_SVG(), WIN_R, 64));
 
 // 1024 px preview for design review (not shipped).
 if (existsSync(path.resolve('research'))) {

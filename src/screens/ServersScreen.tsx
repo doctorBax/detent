@@ -305,6 +305,18 @@ export function ServersScreen() {
               <Chip tone="warn">{t('servers.expiresSoon', { date: formatDate(sub.expireAt! * 1000, lang) })}</Chip>
             ) : null}
             <span className="sub-head__updated">{sub.lastUpdatedAt ? t('servers.updated', { time: formatRelative(sub.lastUpdatedAt, now, lang) }) : t('servers.neverUpdated')}</span>
+            <button
+              type="button"
+              className="icon-btn sub-head__edit"
+              aria-label={t('servers.subSettings')}
+              title={t('servers.subSettings')}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSettingsSubId(sub.id);
+              }}
+            >
+              <Icon name="edit" size={16} stroke={1.8} />
+            </button>
             {android && (
               <button
                 type="button"

@@ -36,9 +36,9 @@
 
 | Платформа | Файл |
 | --- | --- |
-| Windows (x64) | `Dizo-Setup-0.1.13.exe` |
+| Windows (x64) | `Dizo-Setup-0.1.14.exe` |
 | macOS (Apple Silicon / Intel) | `Dizo-<версия>-arm64.dmg` / `Dizo-<версия>-x64.dmg` — собираются workflow «Build macOS DMG» |
-| Android (arm64-v8a, armeabi-v7a) | `Dizo-android-0.1.13.apk` |
+| Android (arm64-v8a, armeabi-v7a) | `Dizo-android-0.1.14.apk` |
 
 - Установщик Windows не подписан сертификатом: SmartScreen может показать предупреждение — выберите «Подробнее → Выполнить в любом случае».
 - DMG для macOS подписан ad-hoc (без Apple Developer ID): при первом запуске откройте «Системные настройки → Конфиденциальность и безопасность → Всё равно открыть» (или правый клик по Dizo → «Открыть»).
@@ -103,7 +103,7 @@ npm run site:shots     # обновить скриншоты из запущен
 npm run site:releases  # обновить данные релизов из GitHub
 ```
 
-Сборка подтягивает последний релиз и ссылки на ассеты из `site/content/releases.json` (workflow обновляет файл перед сборкой, в том числе при выходе нового релиза).
+Сборка подтягивает последний релиз и ссылки на ассеты из `site/content/releases.json` (workflow обновляет файл перед сборкой, в том числе при выходе нового релиза). Скриншоты снимаются в тёмной и светлой темах; телефонные — в разрешении iPhone 18 Pro (1206×2622) в рамке из открытой библиотеки [screenflow](https://github.com/marvinhuelsmann/screenflow) (MIT, файл лицензии — `site/assets/frames/LICENSE-screenflow.txt`).
 
 ## Документация
 

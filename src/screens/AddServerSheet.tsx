@@ -121,7 +121,7 @@ function SubForm() {
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
   const [advanced, setAdvanced] = useState(false);
-  const [preset, setPreset] = useState<UaPreset>('dizo');
+  const [preset, setPreset] = useState<UaPreset>('happ');
   const [customUa, setCustomUa] = useState('');
   const [hwid, setHwid] = useState(true);
   const [allowHttp, setAllowHttp] = useState(false);

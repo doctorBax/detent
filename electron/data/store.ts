@@ -101,7 +101,7 @@ function sanitizeSubs(list: unknown): Subscription[] {
       id: s.id,
       name: typeof s.name === 'string' ? s.name : 'Subscription',
       url: s.url,
-      userAgentPreset: (['dizo', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(s.userAgentPreset ?? '') ? s.userAgentPreset : 'dizo') as Subscription['userAgentPreset'],
+      userAgentPreset: (['dizo', 'happ', 'incy', 'v2rayn', 'clash', 'custom'].includes(s.userAgentPreset ?? '') ? s.userAgentPreset : 'happ') as Subscription['userAgentPreset'],
       customUserAgent: typeof s.customUserAgent === 'string' ? s.customUserAgent : null,
       sendHwid: !!s.sendHwid,
       allowInsecureHttp: !!s.allowInsecureHttp,

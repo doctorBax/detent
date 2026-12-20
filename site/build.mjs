@@ -30,12 +30,27 @@ const formatDate = (iso, lang) => {
   const get = (type) => parts.find((p) => p.type === type)?.value || '';
   return `${get('day')} ${get('month')} ${get('year')}`;
 };
+const formatDateTime = (iso, lang) => {
+  const d = new Date(iso);
+  const time = new Intl.DateTimeFormat(LOCALE[lang], { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }).format(d);
+  return `${formatDate(iso, lang)}, ${time} UTC`;
+};
 const formatSize = (bytes, lang) =>
   `${(bytes / 1048576).toLocaleString(LOCALE[lang], { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${lang === 'en' ? 'MB' : 'МБ'}`;
 
-const ORB_SVG = `<svg class="brand-orb" viewBox="0 0 64 64" width="24" height="24" fill="none" aria-hidden="true">
-<defs><radialGradient id="o-shade" cx="50%" cy="50%" r="52%"><stop offset="0%" stop-color="#000" stop-opacity="0"/><stop offset="58%" stop-color="#000" stop-opacity="0"/><stop offset="82%" stop-color="#000" stop-opacity=".24"/><stop offset="100%" stop-color="#000" stop-opacity=".56"/></radialGradient><linearGradient id="o-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity=".82"/><stop offset="18%" stop-color="#fff" stop-opacity=".5"/><stop offset="42%" stop-color="#fff" stop-opacity=".2"/><stop offset="62%" stop-color="#fff" stop-opacity=".04"/><stop offset="78%" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="o-clip"><circle cx="32" cy="32" r="29"/></clipPath></defs>
-<g clip-path="url(#o-clip)"><circle cx="32" cy="32" r="29" fill="currentColor"/><ellipse cx="32" cy="18" rx="21" ry="13" fill="url(#o-sheen)"/><ellipse cx="27" cy="13.5" rx="8" ry="3" fill="#fff" opacity=".85"/><ellipse cx="32" cy="51" rx="17" ry="8" fill="#fff" opacity=".16"/><circle cx="32" cy="32" r="29" fill="url(#o-shade)"/><circle cx="32" cy="32" r="29" stroke="#000" stroke-opacity=".35" stroke-width="3"/></g></svg>`;
+const BRAND_ICON = (asset, cls = 'brand-icon', size = 30) =>
+  `<img class="${cls}" src="${asset('icon-256.png')}" alt="" width="${size}" height="${size}" decoding="async">`;
+
+/** One logical shot, two pre-rendered files: light/dark pairs swapped purely with CSS. */
+function themedShot(asset, base, alt, { kind = 'phone', eager = false } = {}) {
+  const w = kind === 'phone' ? 1320 : 2360;
+  const h = kind === 'phone' ? 2748 : 1520;
+  const at = eager ? ' fetchpriority="high"' : ' decoding="async"';
+  return (
+    `<img class="shot shot--dark shot--${kind}" src="${asset(`shots/${base}-dark.webp`)}" alt="${esc(alt)}" width="${w}" height="${h}"${at}>` +
+    `<img class="shot shot--light shot--${kind}" src="${asset(`shots/${base}-light.webp`)}" alt="${esc(alt)}" width="${w}" height="${h}"${at}>`
+  );
+}
 
 const SUN_SVG = `<svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>`;
 const MOON_SVG = `<svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z"/></svg>`;
@@ -93,7 +108,7 @@ ${themeInit}
 <a class="skip-link" href="#main">${esc(ui.skip)}</a>
 <header class="site-header">
   <div class="wrap header-inner">
-    <a class="brand" href="index.html" aria-label="${esc(ui.brandLabel)}">${ORB_SVG}<span>dizo</span></a>
+    <a class="brand" href="index.html" aria-label="${esc(ui.brandLabel)}">${BRAND_ICON(asset)}<span>dizo</span></a>
     <nav class="site-nav" aria-label="${esc(ui.navLabel)}">${navHtml}<a href="${LIVE_REPO}" rel="noopener">GitHub</a></nav>
     <div class="header-tools">
       <a class="lang-link" href="${altHref}" lang="${altLang}" hreflang="${altLang}">${altLabel}</a>
@@ -107,7 +122,7 @@ ${body}
 <footer class="site-footer">
   <div class="wrap footer-grid">
     <div class="footer-brand">
-      <a class="brand" href="index.html" aria-label="${esc(ui.brandLabel)}">${ORB_SVG}<span>dizo</span></a>
+      <a class="brand" href="index.html" aria-label="${esc(ui.brandLabel)}">${BRAND_ICON(asset)}<span>dizo</span></a>
       <p>${esc(c.footer.brandText)}</p>
     </div>
     ${footerCols}
@@ -137,29 +152,33 @@ function downloadData(lang) {
 
 function downloadSection(c, lang) {
   const d = c.home.download;
+  const asset = (f) => relAsset(lang, f);
   const dl = downloadData(lang);
-  const assetLine = (a) => (a ? `<span>${esc(a.name)}</span><span>${esc(formatSize(a.size, lang))}</span>` : '');
+  const fileItem = (a) => (a ? `<span class="file-item"><span>${esc(a.name)}</span><span>${esc(formatSize(a.size, lang))}</span></span>` : '');
   const btn = (a, label, cls) =>
     a
       ? `<a class="btn ${cls}" href="${esc(a.url)}" download>${esc(label)}</a>`
       : `<a class="btn ${cls}" href="${esc(dl.releaseUrl)}" rel="noopener">${esc(label)} (GitHub)</a>`;
   const meta = fill(d.meta, { version: dl.version, date: dl.date });
-  const fileFallback = `<span>${esc(latest.tag)}</span>`;
+  const fileFallback = `<span class="file-item"><span>${esc(latest.tag)}</span></span>`;
   return `<section id="download" class="section download">
   <div class="wrap">
-    <header class="section-head">
+    <header class="section-head download-head">
       <div>
         <h2>${esc(d.heading)}</h2>
         <p class="section-lead">${d.lead}</p>
       </div>
-      <p class="download-meta">${esc(meta)}</p>
+      <div class="download-side">
+        <div class="orb-mark">${BRAND_ICON(asset, 'orb-icon', 84)}</div>
+        <p class="download-meta">${esc(meta)}</p>
+      </div>
     </header>
     <div class="platforms">
       <article class="platform" id="windows">
         <h3>Windows</h3>
         <p class="platform-meta">${esc(d.win.meta)}</p>
         ${btn(dl.win, d.win.cta, 'btn--primary btn--block')}
-        <p class="file">${dl.win ? assetLine(dl.win) : fileFallback}</p>
+        <p class="file">${dl.win ? fileItem(dl.win) : fileFallback}</p>
         <p class="fine">${esc(d.win.note)}</p>
       </article>
       <article class="platform" id="macos">
@@ -169,14 +188,14 @@ function downloadSection(c, lang) {
           ${btn(dl.macArm, d.mac.armCta, 'btn--primary')}
           ${btn(dl.macX64, d.mac.intelCta, 'btn--ghost')}
         </div>
-        <p class="file">${dl.macArm ? `<span>${esc(dl.macArm.name)}</span><span>${esc(formatSize(dl.macArm.size, lang))}</span>` : fileFallback}${dl.macX64 ? `<span>${esc(dl.macX64.name)}</span><span>${esc(formatSize(dl.macX64.size, lang))}</span>` : ''}</p>
+        <p class="file">${dl.macArm ? fileItem(dl.macArm) : fileFallback}${fileItem(dl.macX64)}</p>
         <p class="fine">${esc(d.mac.note)}</p>
       </article>
       <article class="platform" id="android">
         <h3>Android</h3>
         <p class="platform-meta">${esc(d.android.meta)}</p>
         ${btn(dl.apk, d.android.cta, 'btn--primary btn--block')}
-        <p class="file">${dl.apk ? assetLine(dl.apk) : fileFallback}</p>
+        <p class="file">${dl.apk ? fileItem(dl.apk) : fileFallback}</p>
         <p class="fine">${esc(d.android.note)}</p>
       </article>
     </div>
@@ -191,13 +210,11 @@ function renderHome(c, lang) {
   const dl = downloadData(lang);
   const asset = (f) => relAsset(lang, f);
   const facts = h.hero.facts.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('');
+  const shotBase = (file) => (lang === 'en' ? `en-${file}` : file);
   const spotlights = h.features.spotlights
     .map((s, i) => {
       const shots = s.shots
-        .map(
-          (shot) =>
-            `<figure class="device device--phone"><img src="${asset(`shots/${shot.file}`)}" alt="${esc(shot.alt)}" width="380" height="740" loading="lazy" decoding="async"></figure>`
-        )
+        .map((shot) => `<figure class="phone-shot">${themedShot(asset, shotBase(shot.file), shot.alt)}</figure>`)
         .join('');
       const points = s.points.map((p) => `<li><strong>${esc(p.title)}</strong><span>${esc(p.body)}</span></li>`).join('');
       const mediaClass = s.shots.length > 1 ? 'media-row' : 'media-single';
@@ -216,10 +233,7 @@ function renderHome(c, lang) {
     .join('');
   const show = h.features.showcase;
   const showcaseShots = show.shots
-    .map(
-      (shot) =>
-        `<figure class="device device--desktop"><img src="${asset(`shots/${shot.file}`)}" alt="${esc(shot.alt)}" width="1180" height="760" loading="lazy" decoding="async"></figure>`
-    )
+    .map((shot) => `<figure class="device device--desktop">${themedShot(asset, shotBase(shot.file), shot.alt, { kind: 'desktop' })}</figure>`)
     .join('');
   const extras = h.features.extras.items
     .map((it) => `<div class="extras-item"><h4>${esc(it.title)}</h4><p>${it.body}</p></div>`)
@@ -242,7 +256,8 @@ function renderHome(c, lang) {
       <dl class="hero-facts">${facts}</dl>
     </div>
     <div class="hero-art">
-      <figure class="device device--phone"><img src="${asset(`shots/${h.hero.phoneShot}`)}" alt="${esc(h.hero.phoneAlt)}" width="380" height="740" fetchpriority="high"></figure>
+      ${themedShot(asset, shotBase(h.hero.phoneShot), h.hero.phoneAlt, { eager: true })}
+      <p class="hero-note">${esc(h.demoNote)}</p>
     </div>
   </div>
 </section>
@@ -369,26 +384,39 @@ function slugVersion(v) {
 
 function renderChangelog(c) {
   const p = c.changelog;
-  const items = releases.map((r, idx) => {
+  const releaseBody = (r, idx) => {
     let body = String(r.body || '').trim();
     const firstLine = body.split('\n')[0] || '';
     if (/^#{2,4}\s+/.test(firstLine) && (firstLine.includes(r.version) || firstLine.includes(r.name))) {
       body = body.split('\n').slice(1).join('\n').trim();
-    } else if (firstLine === r.name || firstLine === `${r.name}`) {
+    } else if (firstLine === r.name) {
       body = body.split('\n').slice(1).join('\n').trim();
     }
-    const date = formatDate(r.publishedAt, c.htmlLang);
+    const date = formatDateTime(r.publishedAt, c.htmlLang);
     const id = slugVersion(r.version);
-    return `<article class="release" id="${id}">
+    const label = `${r.name} — ${p.githubLabel}`;
+    const link = `<a class="release-link" href="${esc(r.url)}" rel="noopener" aria-label="${esc(label)}">${esc(p.githubLabel)}</a>`;
+    if (idx < 2) {
+      return `<article class="release" id="${id}">
       <header class="release-head">
         <h2>${esc(r.name)}</h2>
         <span class="release-date"><time datetime="${esc(r.publishedAt)}">${esc(date)}</time></span>
         ${idx === 0 ? `<span class="release-latest">${esc(p.latestLabel)}</span>` : ''}
-        <a class="release-link" href="${esc(r.url)}" rel="noopener" aria-label="${esc(r.name)} — ${esc(p.githubLabel)}">${esc(p.githubLabel)}</a>
+        ${link}
       </header>
       <div class="notes">${mdToHtml(body)}</div>
     </article>`;
-  });
+    }
+    return `<details class="release release--folded" id="${id}">
+      <summary class="release-head">
+        <span class="release-title">${esc(r.name)}</span>
+        <span class="release-date"><time datetime="${esc(r.publishedAt)}">${esc(date)}</time></span>
+      </summary>
+      <div class="notes">${mdToHtml(body)}</div>
+      <p class="release-more">${link}</p>
+    </details>`;
+  };
+  const items = releases.map(releaseBody);
   const tocItems = releases.map((r) => `<li><a href="#${slugVersion(r.version)}">${esc(r.version)}</a></li>`).join('');
   return `<div class="page-head">
   <div class="wrap">
@@ -420,6 +448,8 @@ function copyStatic() {
     if (!existsSync(src)) throw new Error(`missing font file ${src}`);
     cpSync(src, path.join(DIST, 'assets', 'fonts', f));
   }
+  mkdirSync(path.join(DIST, 'assets', 'frames'), { recursive: true });
+  cpSync(path.join(HERE, 'assets', 'frames', 'LICENSE-screenflow.txt'), path.join(DIST, 'assets', 'frames', 'LICENSE-screenflow.txt'));
   cpSync(path.join(ROOT, 'public', 'favicon.png'), path.join(DIST, 'assets', 'favicon.png'));
   cpSync(path.join(ROOT, 'resources', 'icons', '256x256.png'), path.join(DIST, 'assets', 'icon-256.png'));
 }

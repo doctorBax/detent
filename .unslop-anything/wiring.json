@@ -21,109 +21,91 @@
     {
       "kind": "link",
       "value": "#main",
-      "line": 93,
+      "line": 108,
       "file": "site/build.mjs"
     },
     {
       "kind": "link",
       "value": "index.html",
-      "line": 96,
+      "line": 111,
       "file": "site/build.mjs"
     },
     {
       "kind": "link",
       "value": "index.html",
-      "line": 110,
+      "line": 125,
       "file": "site/build.mjs"
     },
     {
       "kind": "link",
       "value": "changelog.html",
-      "line": 183,
+      "line": 202,
       "file": "site/build.mjs"
     },
     {
       "kind": "link",
       "value": "#download",
-      "line": 239,
+      "line": 253,
       "file": "site/build.mjs"
     },
     {
       "kind": "link",
       "value": "docs.html",
-      "line": 240,
+      "line": 254,
       "file": "site/build.mjs"
     },
     {
       "kind": "link",
       "value": "docs.html",
-      "line": 274,
+      "line": 289,
       "file": "site/build.mjs"
     },
     {
       "kind": "link",
       "value": "$1",
-      "line": 313,
-      "file": "site/build.mjs"
-    },
-    {
-      "kind": "id",
-      "value": "o-shade",
-      "line": 37,
-      "file": "site/build.mjs"
-    },
-    {
-      "kind": "id",
-      "value": "o-sheen",
-      "line": 37,
-      "file": "site/build.mjs"
-    },
-    {
-      "kind": "id",
-      "value": "o-clip",
-      "line": 37,
+      "line": 328,
       "file": "site/build.mjs"
     },
     {
       "kind": "id",
       "value": "main",
-      "line": 104,
+      "line": 119,
       "file": "site/build.mjs"
     },
     {
       "kind": "id",
       "value": "download",
-      "line": 148,
+      "line": 164,
       "file": "site/build.mjs"
     },
     {
       "kind": "id",
       "value": "windows",
-      "line": 158,
+      "line": 177,
       "file": "site/build.mjs"
     },
     {
       "kind": "id",
       "value": "macos",
-      "line": 165,
+      "line": 184,
       "file": "site/build.mjs"
     },
     {
       "kind": "id",
       "value": "android",
-      "line": 175,
+      "line": 194,
       "file": "site/build.mjs"
     },
     {
       "kind": "id",
       "value": "features",
-      "line": 249,
+      "line": 264,
       "file": "site/build.mjs"
     },
     {
       "kind": "id",
       "value": "start",
-      "line": 269,
+      "line": 284,
       "file": "site/build.mjs"
     },
     {

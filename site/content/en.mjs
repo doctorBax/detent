@@ -67,7 +67,7 @@ export default {
 
   home: {
     hero: {
-      h1: 'A VPN client for sing-box',
+      h1: 'Client for sing-box',
       lead: 'Dizo connects Windows, macOS and Android to your own subscriptions and servers. TUN or system proxy, smart routing, automatic failover when a server stops responding — in one calm interface.',
       ctaDownload: 'Download {version}',
       ctaDocs: 'Documentation',
@@ -76,12 +76,10 @@ export default {
         { label: 'Core', value: 'sing-box 1.14.9' },
         { label: 'License', value: 'MIT, open source' },
       ],
-      desktopShot: 'en-desktop-home.png',
-      phoneShot: 'en-home.png',
-      desktopAlt: 'Dizo home screen on desktop: connected, session timer, ping and the selected server',
+      phoneShot: 'home',
       phoneAlt: 'Dizo home screen on a phone: green orb with a timer, Connected status and ping',
     },
-    demoNote: 'App interface shown with demo data',
+    demoNote: 'App interface shown with demo data; server names are placeholders',
     features: {
       heading: 'What Dizo does',
       lead: 'The same interface on desktop and phone, the real sing-box core and settings you do not have to hunt for.',
@@ -97,8 +95,8 @@ export default {
             { title: 'Themes and languages', body: 'Dark, light or system theme; Russian and English interface.' },
           ],
           shots: [
-            { file: 'en-home.png', alt: 'Dizo home screen with the round connect orb and a session timer' },
-            { file: 'en-home-capsule.png', alt: 'Dizo home screen with the connect capsule at the bottom' },
+            { file: 'home', alt: 'Dizo home screen with the round connect orb and a session timer' },
+            { file: 'home-capsule', alt: 'Dizo home screen with the connect capsule at the bottom' },
           ],
         },
         {
@@ -112,8 +110,8 @@ export default {
             { title: 'Subscription settings', body: 'User-Agent, HWID forwarding, allow HTTP and auto-refresh every 6, 12 or 24 hours, 3 or 7 days.' },
           ],
           shots: [
-            { file: 'en-servers.png', alt: 'Dizo server list with flags, ping and a pinned server' },
-            { file: 'en-add-server.png', alt: 'Dizo add subscription sheet' },
+            { file: 'servers', alt: 'Dizo server list with flags, ping and a pinned server' },
+            { file: 'add-server', alt: 'Dizo add subscription sheet' },
           ],
         },
         {
@@ -127,7 +125,7 @@ export default {
             { title: 'Inspector can be hidden', body: 'If you do not need it, connection polling turns off in settings.' },
           ],
           shots: [
-            { file: 'en-stats.png', alt: 'Dizo statistics screen: current speed, five-minute chart, session and today usage' },
+            { file: 'stats', alt: 'Dizo statistics screen: current speed, five-minute chart, session and today usage' },
           ],
         },
         {
@@ -141,7 +139,7 @@ export default {
             { title: 'Updates', body: 'New version check under About and automatic subscription refresh.' },
           ],
           shots: [
-            { file: 'en-settings.png', alt: 'Dizo settings screen with connection, routing, appearance, app, data and diagnostics sections' },
+            { file: 'settings', alt: 'Dizo settings screen with connection, routing, appearance, app, data and diagnostics sections' },
           ],
         },
       ],
@@ -149,8 +147,8 @@ export default {
         heading: 'The same Dizo in a wide window',
         lead: 'On Windows and macOS the interface unfolds into a side rail: home, statistics and settings stay where you expect them.',
         shots: [
-          { file: 'en-desktop-home.png', alt: 'Dizo home screen in a wide desktop window' },
-          { file: 'en-desktop-stats.png', alt: 'Dizo statistics screen in a wide desktop window' },
+          { file: 'desktop-home', alt: 'Dizo home screen in a wide desktop window' },
+          { file: 'desktop-stats', alt: 'Dizo statistics screen in a wide desktop window' },
         ],
       },
       extras: {
@@ -174,8 +172,8 @@ export default {
       },
       mac: {
         meta: 'Apple Silicon and Intel, DMG.',
-        armCta: 'Apple Silicon',
-        intelCta: 'Intel',
+        armCta: 'Apple Silicon (arm64)',
+        intelCta: 'Intel (x64)',
         note: 'Signed ad-hoc, without an Apple Developer ID. On first launch open System Settings, Privacy & Security, then Open Anyway.',
       },
       android: {

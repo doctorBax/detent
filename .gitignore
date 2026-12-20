@@ -1,6 +1,7 @@
 node_modules/
 dist/
 site/dist/
+site/.raw-shots/
 research/
 tests/e2e/out/
 tests/e2e/tmp/
