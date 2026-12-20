@@ -91,7 +91,7 @@ const initial: UiState = {
   tunnel: null,
   ping: { serverId: null, ms: null, lossPct: null, measuring: false, at: null },
   traffic: EMPTY_TRAFFIC,
-  appInfo: { version: '0.1.6', coreVersion: null, platform: '', dataDir: '', systemLocale: 'ru-RU', isElevated: false },
+  appInfo: { version: '0.1.7', coreVersion: null, platform: '', dataDir: '', systemLocale: 'ru-RU', isElevated: false },
   rules: { mode: 'smart', modeLabel: '', rules: [], dns: [], ruleSets: [] },
   connections: EMPTY_CONNECTIONS,
   logs: [],

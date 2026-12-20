@@ -1,7 +1,7 @@
 {
   "name": "dizo",
   "productName": "Dizo",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Dizo — a calm, precise VPN client for sing-box",
   "private": true,
   "main": "dist/main/index.cjs",

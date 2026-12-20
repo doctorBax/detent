@@ -253,7 +253,7 @@ export function createAndroidBridge(): DizoBridge {
   // events can be missed while the WebView is backgrounded). Re-check through a real probe.
   const WAITING_RETRY_MS = hookNum('waitingRetryMs', 4000);
 
-  let info: NativeInfo = { version: '0.1.6', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
+  let info: NativeInfo = { version: '0.1.7', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
 
   // ------------------------------------------------------------------ persisted data
 
@@ -1853,7 +1853,7 @@ export function createAndroidBridge(): DizoBridge {
 
   function appInfo(): AppInfo {
     return {
-      version: info.version || '0.1.6',
+      version: info.version || '0.1.7',
       coreVersion: info.coreVersion || null,
       platform: 'android',
       dataDir: info.filesDir || '',
@@ -1919,7 +1919,7 @@ export function createAndroidBridge(): DizoBridge {
   }
 
   async function checkUpdateCmd(): Promise<CommandResult> {
-    const current = info.version || '0.1.6';
+    const current = info.version || '0.1.7';
     const base: UpdateInfo = {
       current,
       latest: current,
