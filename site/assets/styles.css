@@ -157,7 +157,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offs
 .hero-facts>div{min-width:110px}
 .hero-facts dt{font-size:12px;line-height:18px;color:var(--text-3)}
 .hero-facts dd{margin-top:2px;font-size:14px;line-height:20px;font-weight:500;color:var(--text)}
-.hero-art{display:flex;flex-direction:column;align-items:center;min-width:0}
+.hero-art{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0}
 .hero-note{margin-top:10px;font-size:12px;line-height:18px;color:var(--text-3);text-align:center}
 .shot{display:block}
 .shot.shot--light{display:none}
@@ -168,6 +168,12 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offs
   :root:not([data-theme="dark"]) .shot.shot--light{display:block}
 }
 .hero-art .shot--phone{width:min(360px,100%);height:auto}
+@media (min-width:981px){
+  .hero{display:flex;align-items:center;min-height:calc(100vh - 65px);min-height:calc(100svh - 65px);padding:24px 0}
+  .hero-grid{width:100%}
+  .hero-note{position:absolute;top:100%;left:0;right:0;margin-top:10px}
+  .hero-art .shot--phone{width:min(360px,100%,calc((100vh - 209px) / 2.082));width:min(360px,100%,calc((100svh - 209px) / 2.082))}
+}
 .device{border:1px solid var(--device-border);background:var(--device-bg);padding:6px;border-radius:16px;box-shadow:var(--device-shadow);overflow:hidden}
 .device img{display:block;width:100%;height:auto;border-radius:10px}
 @media (max-width:980px){
