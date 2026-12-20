@@ -156,7 +156,6 @@ const result = await app.evaluate(async ({ app, net }, localBase) => {
     }
   }
   // System proxy / DNS sanity (read-only).
-  // (kept after redirect checks, before returning)
   try {
     out.proxy = cp.spawnSync('/usr/sbin/scutil', ['--proxy'], { encoding: 'utf8', timeout: 5000 }).stdout?.trim();
   } catch (e) {
