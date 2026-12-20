@@ -305,6 +305,7 @@ export function SettingsData() {
   const { t } = useI18n();
   const settings = useStore((s) => s.settings);
   const appInfo = useStore((s) => s.appInfo);
+  const patch = usePatch();
 
   const onExport = async () => {
     const res = await store.command({ type: 'exportData' });
@@ -334,6 +335,20 @@ export function SettingsData() {
   return (
     <SectionPush title={t('settings.sectionData')} back={t('action.back')} onBack={() => store.push(null)}>
       <div className="group">
+        <div className="row-tap">
+          <div className="row-tap__label">
+            {t('settings.sendErrorReports')}
+            <div className="row-tap__hint">{t('settings.sendErrorReportsHint')}</div>
+          </div>
+          <Switch
+            checked={settings.sendErrorReports}
+            onChange={(v) => patch({ sendErrorReports: v })}
+            label={t('settings.sendErrorReports')}
+          />
+        </div>
+      </div>
+
+      <div className="group" style={{ marginTop: 12 }}>
         <button type="button" className="row-tap" onClick={() => void onExport()}>
           <Icon name="arrow-down" size={18} className="dim" />
           <div className="row-tap__label">

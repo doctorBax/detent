@@ -253,9 +253,17 @@ const makeCases = (localBase, prefix) => [
   { name: 'https-dns-fail', input: { url: 'https://does-not-exist.invalid/sub', name: `${prefix}DnsFail` } },
 ];
 
-const ui = {
-  normal: await runCases('node', makeCases(localBase, 'Node')),
-};
+const ui = {};
+// Analytics: the error-report toggle must start off; turn it on so the error cases below report
+// to the HTTPS collector, then turn it back off.
+ui.analytics = await page.evaluate(async () => {
+  const bridge = window.dizo;
+  const before = await bridge.bootstrap();
+  const on = await bridge.command({ type: 'updateSettings', patch: { sendErrorReports: true } });
+  return { defaultOff: before.settings?.sendErrorReports === false, enableOk: !!on.ok };
+});
+ui.normal = await runCases('node', makeCases(localBase, 'Node'));
+await page.waitForTimeout(2500);
 // Force the middle fallback (Electron ClientRequest / system-proxy-aware Chromium stack).
 await app.evaluate(() => {
   process.env.DIZO_DIAG_SKIP_NODE = '1';
@@ -263,6 +271,7 @@ await app.evaluate(() => {
   return true;
 });
 ui.netFallback = await runCases('net', makeCases(localBase, 'Net'));
+await page.waitForTimeout(2500);
 // Force the last-resort /usr/bin/curl fallback.
 await app.evaluate(() => {
   process.env.DIZO_DIAG_SKIP_NODE = '1';
@@ -270,11 +279,14 @@ await app.evaluate(() => {
   return true;
 });
 ui.curlFallback = await runCases('curl', makeCases(localBase, 'Curl'));
+await page.waitForTimeout(2500);
 await app.evaluate(() => {
   delete process.env.DIZO_DIAG_SKIP_NODE;
   delete process.env.DIZO_DIAG_SKIP_NET;
   return true;
 });
+const offRes = await page.evaluate(() => window.dizo.command({ type: 'updateSettings', patch: { sendErrorReports: false } }));
+ui.analytics.disableOk = !!offRes.ok;
 
 ui.final = await page.evaluate(async () => {
   const bridge = window.dizo;

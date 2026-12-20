@@ -157,7 +157,14 @@ export function netRequestFetch(input: string, init?: RequestInit): Promise<Resp
     req.on('error', (e) => fail(e));
     req.on('abort', () => fail(new Error('net request aborted')));
     try {
-      req.end();
+      let body: string | Buffer | undefined;
+      const rawBody = init?.body;
+      if (typeof rawBody === 'string') body = rawBody;
+      else if (Buffer.isBuffer(rawBody)) body = rawBody;
+      else if (rawBody instanceof Uint8Array) body = Buffer.from(rawBody);
+      else if (rawBody instanceof ArrayBuffer) body = Buffer.from(rawBody);
+      else if (ArrayBuffer.isView(rawBody)) body = Buffer.from(rawBody.buffer, rawBody.byteOffset, rawBody.byteLength);
+      req.end(body);
     } catch (e) {
       fail(e);
     }

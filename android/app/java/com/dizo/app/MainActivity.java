@@ -27,8 +27,10 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -526,7 +528,7 @@ public class MainActivity extends Activity implements Events.Sink {
         public String getInfo() {
             JSONObject o = new JSONObject();
             try {
-                o.put("version", "0.1.12");
+                o.put("version", "0.1.13");
                 o.put("coreVersion", LibboxInit.coreVersion());
                 o.put("filesDir", getFilesDir().getAbsolutePath());
                 o.put("sdkInt", Build.VERSION.SDK_INT);
@@ -648,6 +650,48 @@ public class MainActivity extends Activity implements Events.Sink {
         @JavascriptInterface
         public void probeStart(String id, String config, int clashPort, String secret, String targetsJson) {
             probeStartAsync(id, config, clashPort, secret, targetsJson);
+        }
+
+        @JavascriptInterface
+        public void reportError(final String url, final String json) {
+            if (url == null || json == null || !url.startsWith("https://") || json.length() > 32768) return;
+            new Thread(() -> {
+                HttpURLConnection c = null;
+                try {
+                    byte[] data = json.getBytes(StandardCharsets.UTF_8);
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setRequestMethod("POST");
+                    c.setConnectTimeout(8000);
+                    c.setReadTimeout(8000);
+                    c.setUseCaches(false);
+                    c.setDoOutput(true);
+                    c.setFixedLengthStreamingMode(data.length);
+                    c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    c.setRequestProperty("Accept", "application/json");
+                    try (OutputStream os = c.getOutputStream()) {
+                        os.write(data);
+                    }
+                    int status = c.getResponseCode();
+                    InputStream is = status >= 200 && status < 300 ? c.getInputStream() : c.getErrorStream();
+                    if (is != null) {
+                        try {
+                            is.close();
+                        } catch (Throwable ignored) {
+                            /* ignore */
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    /* best-effort analytics */
+                } finally {
+                    if (c != null) {
+                        try {
+                            c.disconnect();
+                        } catch (Throwable ignored) {
+                            /* ignore */
+                        }
+                    }
+                }
+            }, "dizo-analytics").start();
         }
 
         @JavascriptInterface

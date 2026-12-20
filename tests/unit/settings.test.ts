@@ -35,6 +35,15 @@ describe('accent palette', () => {
   });
 });
 
+describe('error report opt-in', () => {
+  it('is off by default and only enabled by an explicit boolean true', () => {
+    expect(sanitizeSettings({}).sendErrorReports).toBe(false);
+    expect(sanitizeSettings({ sendErrorReports: undefined }).sendErrorReports).toBe(false);
+    expect(sanitizeSettings({ sendErrorReports: 'yes' as unknown as boolean }).sendErrorReports).toBe(false);
+    expect(sanitizeSettings({ sendErrorReports: true }).sendErrorReports).toBe(true);
+  });
+});
+
 describe('tray icon state', () => {
   it('uses the grey idle icon while the VPN is off or failed', () => {
     expect(trayIconName('disconnected', 'green', true)).toBe('tray-idle-light.ico');

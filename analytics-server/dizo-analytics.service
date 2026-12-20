@@ -1,0 +1,27 @@
+[Unit]
+Description=Dizo Analytics Error Collector
+After=network.target
+
+[Service]
+Type=simple
+User=dizo-analytics
+Group=dizo-analytics
+Environment=DIZO_ANALYTICS_DATA=/var/lib/dizo-analytics
+Environment=DIZO_ANALYTICS_TOKEN_FILE=/var/lib/dizo-analytics/admin-token
+Environment=DIZO_ANALYTICS_HOST=192.168.0.140
+Environment=DIZO_ANALYTICS_PORT=8787
+ExecStart=/usr/bin/python3 /opt/dizo-analytics/server.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/dizo-analytics
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

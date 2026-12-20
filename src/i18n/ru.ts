@@ -277,6 +277,8 @@ export const ru = {
   'settings.closeToTray': 'Сворачивать в трей при закрытии',
   'settings.closeToTrayHint': 'Окно скрывается, туннель продолжает работать',
   'settings.sectionData': 'Данные и диагностика',
+  'settings.sendErrorReports': 'Отправлять отчёты об ошибках',
+  'settings.sendErrorReportsHint': 'Анонимно передавать сведения об ошибках на сервер аналитики. По умолчанию выключено',
   'settings.dataBack': 'Данные',
   'settings.exportData': 'Экспорт настроек и серверов',
   'settings.exportDataHint': 'Резервная копия в JSON (без паролей и ключей не бывает — храните файл бережно)',

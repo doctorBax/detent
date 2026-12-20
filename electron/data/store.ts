@@ -55,6 +55,7 @@ export function sanitizeSettings(input: Partial<AppSettings> | undefined | null)
   s.showInspector = s.showInspector !== false;
   s.closeToTray = s.closeToTray !== false;
   s.autoStart = !!s.autoStart;
+  s.sendErrorReports = s.sendErrorReports === true;
   return s;
 }
 

@@ -271,6 +271,8 @@ export const en: Record<DictKey, string> = {
   'settings.closeToTray': 'Minimise to tray on close',
   'settings.closeToTrayHint': 'The window hides, the tunnel keeps running',
   'settings.sectionData': 'Data & diagnostics',
+  'settings.sendErrorReports': 'Send error reports',
+  'settings.sendErrorReportsHint': 'Anonymously send error details to the analytics server. Off by default',
   'settings.dataBack': 'Data',
   'settings.exportData': 'Export settings & servers',
   'settings.exportDataHint': 'JSON backup (it contains keys — keep the file safe)',

@@ -40,6 +40,7 @@ import {
   newSubscriptionRecord,
 } from './profiles/service';
 import { fetchSubscription, normalizeSubUrl, parseSubscriptionMeta } from './profiles/subscription';
+import { ErrorReporter } from './analytics';
 
 export interface ControllerOptions {
   dataDir: string;
@@ -103,6 +104,8 @@ export class AppController extends EventEmitter implements EngineHost {
   readonly network: ConnectivityMonitor;
   readonly engine: TunnelEngine;
   readonly traffic: TrafficCollector;
+  readonly reporter: ErrorReporter;
+  private lastReportedFailure = '';
   private autoUpdateTimer: NodeJS.Timeout | null = null;
   private updating = new Set<string>();
   /** Bumped whenever subscriptions/servers are wholesale replaced or a subscription is removed. */
@@ -122,6 +125,13 @@ export class AppController extends EventEmitter implements EngineHost {
       this.store.dataRef.settings.connectionMode = 'system-proxy';
       this.store.dataRef.settings.killSwitch = false;
     }
+    this.reporter = new ErrorReporter({
+      appVersion: opts.appVersion,
+      systemLocale: opts.systemLocale,
+      enabled: () => this.store.dataRef.settings.sendErrorReports === true,
+      language: () => this.store.dataRef.settings.language,
+      fetcher: opts.httpFetch,
+    });
     this.core = new CoreManager({
       binPath: path.join(opts.binDir, coreBinaryName()),
       binDir: opts.binDir,
@@ -136,6 +146,11 @@ export class AppController extends EventEmitter implements EngineHost {
       },
       onProxyPort: () => {
         /* port is read through getProxyPort() */
+      },
+      onLog: (line) => {
+        if (line.level !== 'error') return;
+        const source = line.source === 'core' ? 'core' : line.text.startsWith('subscription') ? 'subscription' : 'app';
+        this.reporter.report(source, line.text);
       },
     });
     this.core.recoverCrashProxy();
@@ -228,6 +243,15 @@ export class AppController extends EventEmitter implements EngineHost {
     }
     this.prevPhase = s.phase;
     this.coreVersion = s.coreVersion ?? this.coreVersion;
+    if (s.lastError) {
+      const key = `${s.phase}|${s.lastError}|${s.phaseSince}`;
+      if (s.phase === 'failed' && key !== this.lastReportedFailure) {
+        this.lastReportedFailure = key;
+        this.reporter.report('tunnel', `tunnel ${s.phase}: ${s.lastError}`, { phase: s.phase });
+      }
+    } else {
+      this.lastReportedFailure = '';
+    }
     this.emit('snapshot', s);
   }
 

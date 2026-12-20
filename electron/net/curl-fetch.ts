@@ -110,6 +110,16 @@ export function curlFetch(input: string, init?: RequestInit): Promise<Response> 
     if (!manualRedirect) {
       lines.push('location', `max-redirs = ${MAX_FOLLOW_REDIRECTS}`);
     }
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (method !== 'GET') lines.push(`request = ${cfgQuote(method)}`);
+    const rawBody = init?.body;
+    if (rawBody != null) {
+      let text: string | null = null;
+      if (typeof rawBody === 'string') text = rawBody;
+      else if (Buffer.isBuffer(rawBody)) text = rawBody.toString('utf8');
+      else if (rawBody instanceof Uint8Array) text = Buffer.from(rawBody).toString('utf8');
+      if (text != null) lines.push(`data-binary = ${cfgQuote(text)}`);
+    }
     for (const [k, v] of headerPairs(init)) {
       // Let --compressed set Accept-Encoding itself and decode the response; forwarding an explicit
       // `accept-encoding: gzip` without decoding would hand raw gzip bytes to the parser.

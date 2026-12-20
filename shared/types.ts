@@ -193,6 +193,8 @@ export interface AppSettings {
   autoReconnect: boolean;
   closeToTray: boolean;
   autoStart: boolean;
+  /** Opt-in anonymous error reports to the analytics server (off by default). */
+  sendErrorReports: boolean;
   lastServerId: string | null;
 }
 
@@ -212,6 +214,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoReconnect: true,
   closeToTray: true,
   autoStart: false,
+  sendErrorReports: false,
   lastServerId: null,
 };
 

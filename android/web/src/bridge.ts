@@ -52,6 +52,7 @@ import {
 } from '../../../electron/profiles/subscription';
 import { appendManualProfiles, mergeSubscriptionProfiles, newSubscriptionRecord } from '../../../electron/profiles/service';
 import { buildConfig, pickSubscriptionRules, PROBE_URL_PRIMARY, routePlan, serverTag } from '../../../electron/singbox/config';
+import { ANALYTICS_ENDPOINT, buildAnalyticsPayload } from '../../../shared/analytics';
 
 interface NativeInfo {
   version: string;
@@ -84,6 +85,7 @@ interface DizoNative {
   vpnStatus(): string;
   networkStatus?(): boolean;
   probeStart(id: string, configJson: string, clashPort: number, secret: string, targetsJson: string): void;
+  reportError?(url: string, json: string): void;
   exitApp(): void;
 }
 
@@ -160,6 +162,7 @@ function sanitizeSettings(input: (Partial<AppSettings> & { selectedId?: unknown 
   s.connectionMode = 'tun';
   s.closeToTray = false;
   s.autoStart = false;
+  s.sendErrorReports = src.sendErrorReports === true;
   return s;
 }
 
@@ -253,7 +256,7 @@ export function createAndroidBridge(): DizoBridge {
   // events can be missed while the WebView is backgrounded). Re-check through a real probe.
   const WAITING_RETRY_MS = hookNum('waitingRetryMs', 4000);
 
-  let info: NativeInfo = { version: '0.1.12', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
+  let info: NativeInfo = { version: '0.1.13', coreVersion: '1.14.9', filesDir: '', sdkInt: 0, locale: 'ru-RU', model: '' };
 
   // ------------------------------------------------------------------ persisted data
 
@@ -521,9 +524,35 @@ export function createAndroidBridge(): DizoBridge {
     if (events.length > 200) events = events.slice(-200);
   }
 
+  function reportError(source: string, message: string, context?: Record<string, unknown>): void {
+    try {
+      if (settings.sendErrorReports !== true) return;
+      if (typeof Native?.reportError !== 'function') return;
+      const payload = buildAnalyticsPayload(
+        {
+          appVersion: info.version,
+          platform: 'android',
+          arch: 'android',
+          osRelease: info.sdkInt ? `Android SDK ${info.sdkInt}` : 'Android',
+          language: settings.language === 'system' ? info.locale || navigator.language || 'ru-RU' : settings.language,
+        },
+        source,
+        message,
+        context,
+      );
+      Native.reportError(ANALYTICS_ENDPOINT, JSON.stringify(payload));
+    } catch {
+      /* analytics must never break the app */
+    }
+  }
+
   function logApp(level: string, text: string): void {
     logs.push({ ts: Date.now(), source: 'app', level, text });
     if (logs.length > 400) logs = logs.slice(-400);
+    if (level === 'error') {
+      const source = text.startsWith('connect failed') ? 'tunnel' : text.startsWith('subscription') ? 'subscription' : 'app';
+      reportError(source, text);
+    }
   }
 
   function rulesView(): RulesView {
@@ -1321,7 +1350,9 @@ export function createAndroidBridge(): DizoBridge {
     try {
       res = await fetchSubBody(draft);
     } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      const msg = e instanceof Error ? e.message : String(e);
+      logApp('error', `subscription fetch failed: ${msg}`);
+      return { ok: false, error: msg };
     }
     const meta = parseSubscriptionMeta(res.headers, res.body);
     const parsed = parseLinks(res.body);
@@ -1435,6 +1466,7 @@ export function createAndroidBridge(): DizoBridge {
       return { ok: true, data };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      logApp('error', `subscription refresh failed: ${msg}`);
       if (subscriptions.includes(sub)) {
         sub.lastError = msg;
         save();
@@ -1853,7 +1885,7 @@ export function createAndroidBridge(): DizoBridge {
 
   function appInfo(): AppInfo {
     return {
-      version: info.version || '0.1.12',
+      version: info.version || '0.1.13',
       coreVersion: info.coreVersion || null,
       platform: 'android',
       dataDir: info.filesDir || '',
@@ -1919,7 +1951,7 @@ export function createAndroidBridge(): DizoBridge {
   }
 
   async function checkUpdateCmd(): Promise<CommandResult> {
-    const current = info.version || '0.1.12';
+    const current = info.version || '0.1.13';
     const base: UpdateInfo = {
       current,
       latest: current,
