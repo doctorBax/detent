@@ -89,6 +89,22 @@ npm run typecheck
 - IPv6 внутри туннеля отклоняется, DNS работает в режиме IPv4-only — сайты не зависают на IPv4-only VPN-серверах.
 - Подробности сборки, ключей и ограничений: [android/README.md](android/README.md).
 
+## Сайт
+
+Статический сайт Dizo (RU + EN: лендинг, документация, история изменений, политика приватности) лежит в [`site/`](site/) и публикуется на GitHub Pages workflow «Deploy site to GitHub Pages»:
+
+- https://doctorbax.github.io/dizo/ — русская версия
+- https://doctorbax.github.io/dizo/en/ — English
+
+```powershell
+npm run site:build     # собрать site/dist
+npm run site:serve     # превью на http://localhost:8099/
+npm run site:shots     # обновить скриншоты из запущенного npm run dev:web
+npm run site:releases  # обновить данные релизов из GitHub
+```
+
+Сборка подтягивает последний релиз и ссылки на ассеты из `site/content/releases.json` (workflow обновляет файл перед сборкой, в том числе при выходе нового релиза).
+
 ## Документация
 
 - [DESIGN.md](DESIGN.md) — дизайн-система, анимации и правила оформления.

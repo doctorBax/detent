@@ -24,7 +24,11 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
     "icons": "node scripts/make-icons.mjs",
     "shots": "node scripts/shots.mjs",
-    "test:android": "node tests/android/web-mock.e2e.mjs"
+    "test:android": "node tests/android/web-mock.e2e.mjs",
+    "site:releases": "node site/update-releases.mjs",
+    "site:build": "node site/build.mjs",
+    "site:serve": "node site/serve.mjs",
+    "site:shots": "node site/take-shots.mjs"
   },
   "dependencies": {
     "flag-icons": "^7.9.0",

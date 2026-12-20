@@ -1,0 +1,30 @@
+(function () {
+  var root = document.documentElement;
+  var mq = window.matchMedia('(prefers-color-scheme: light)');
+
+  function currentTheme() {
+    var saved = root.getAttribute('data-theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+    return mq.matches ? 'light' : 'dark';
+  }
+
+  function updateButton(btn) {
+    if (!btn) return;
+    var next = currentTheme() === 'dark' ? 'light' : 'dark';
+    btn.setAttribute('aria-label', btn.getAttribute(next === 'light' ? 'data-to-light' : 'data-to-dark') || '');
+    btn.setAttribute('title', btn.getAttribute(next === 'light' ? 'data-to-light' : 'data-to-dark') || '');
+  }
+
+  var btn = document.querySelector('[data-theme-toggle]');
+  if (btn) {
+    btn.hidden = false;
+    updateButton(btn);
+    btn.addEventListener('click', function () {
+      var next = currentTheme() === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('dizo-theme', next); } catch (e) {}
+      updateButton(btn);
+    });
+    if (mq.addEventListener) mq.addEventListener('change', function () { updateButton(btn); });
+  }
+})();

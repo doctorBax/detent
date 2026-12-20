@@ -1,0 +1,376 @@
+[
+  {
+    "tag": "v0.1.13",
+    "name": "Dizo 0.1.13",
+    "version": "0.1.13",
+    "publishedAt": "2026-12-20T19:54:38Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.13",
+    "prerelease": false,
+    "body": "Dizo 0.1.13 — серверная аналитика ошибок (по желанию)\n\n- Новый тумблер «Отправлять отчёты об ошибках» в «Настройки → Данные и диагностика». По умолчанию выключен; отчёты уходят только после явного включения.\n- Анонимные отчёты об ошибках отправляются по HTTPS на сервер аналитики: `https://dizo.188.244.41.92.sslip.io/v1/errors`.\n- Перед отправкой из сообщений удаляются URL-пути и query-токены подписок, имена домашних папок и управляющие символы; передаются только версия, платформа/архитектура, версия ОС, язык, источник, сообщение и небольшой набор полей контекста.\n- Отправляются ошибки подписок, туннеля, ядра и приложения (desktop), а также ошибки Android-клиента.\n- Сервер аналитики развёрнут в отдельном LXC `dizo-analytics` на Proxmox (SQLite, без сторонних зависимостей), HTTPS-сертификат Let's Encrypt, дашборд и JSON API по токену.\n- Диагностика macOS Sequoia проверяет, что тумблер по умолчанию выключен, включается и отчёты доходят до сервера.\n- Дополнительно: fallback-клиенты macOS (`net.request` и `curl`) теперь умеют POST-запросы с телом (нужно для отправки отчётов при проблемах с Node fetch).\n",
+    "assets": [
+      {
+        "name": "Dizo-0.1.13-arm64.dmg",
+        "size": 150680532,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.13/Dizo-0.1.13-arm64.dmg"
+      },
+      {
+        "name": "Dizo-0.1.13-x64.dmg",
+        "size": 161288003,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.13/Dizo-0.1.13-x64.dmg"
+      },
+      {
+        "name": "Dizo-android-0.1.13.apk",
+        "size": 42087263,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.13/Dizo-android-0.1.13.apk"
+      },
+      {
+        "name": "Dizo-Setup-0.1.13.exe",
+        "size": 143296400,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.13/Dizo-Setup-0.1.13.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.12",
+    "name": "Dizo 0.1.12",
+    "version": "0.1.12",
+    "publishedAt": "2026-12-20T19:36:00Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.12",
+    "prerelease": false,
+    "body": "Dizo 0.1.12 — исправления сетевого слоя macOS и системного прокси\n\n- Исправлен парсер системного прокси macOS: `networksetup` печатает `Enabled: Yes/No`, а приложение ожидало `1/0`. Из-за этого не работало восстановление прокси после сбоя и могли сбрасываться собственные прокси/PAC пользователя.\n- Восстановление системного прокси после аварийного завершения теперь срабатывает; старый маркер прокси от Detent тоже подхватывается.\n- Fallback-запрос через Chromium (`net.request`) корректно обрабатывает редиректы (`redirect: 'manual'`), системный прокси/PAC и gzip.\n- `curl`-fallback: поддержка gzip (`--compressed`), заголовки с кириллицей больше не ломают ответ, корректный разбор нескольких блоков заголовков (103 Early Hints / прокси), отмена запроса по таймауту, следование редиректам для обновлений, увеличен лимит времени для загрузки обновления.\n- Каждый fallback получает свежий таймаут; подробная причина сетевой ошибки показывается в форме добавления подписки и в логах, а не только исчезающим тостом.\n- Исправлена классификация таймаутов и повторное сохранение подписки после ошибки обновления.\n- Сохранение `http → https` редиректа на тот же хост больше не сбрасывает UA/HWID подписки.\n",
+    "assets": [
+      {
+        "name": "Dizo-0.1.12-arm64.dmg",
+        "size": 150674412,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.12/Dizo-0.1.12-arm64.dmg"
+      },
+      {
+        "name": "Dizo-0.1.12-x64.dmg",
+        "size": 161279992,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.12/Dizo-0.1.12-x64.dmg"
+      },
+      {
+        "name": "Dizo-android-0.1.12.apk",
+        "size": 42083167,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.12/Dizo-android-0.1.12.apk"
+      },
+      {
+        "name": "Dizo-Setup-0.1.12.exe",
+        "size": 143294803,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.12/Dizo-Setup-0.1.12.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.11",
+    "name": "Dizo 0.1.11",
+    "version": "0.1.11",
+    "publishedAt": "2026-12-20T19:14:33Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.11",
+    "prerelease": false,
+    "body": "## Dizo 0.1.11\n\n- macOS: усилен обход ошибки «Сеть недоступна» при запросах подписок/обновлений: теперь цепочка Node fetch → Chromium `net.fetch` → системный `/usr/bin/curl`. В тексте ошибки (и в логах приложения) показывается точная причина, если все три способа не сработали.\n- macOS DMG: `Dizo-0.1.11-arm64.dmg` / `Dizo-0.1.11-x64.dmg`\n- Windows: `Dizo-Setup-0.1.11.exe`\n- Android: `Dizo-android-0.1.11.apk`\n",
+    "assets": [
+      {
+        "name": "Dizo-0.1.11-arm64.dmg",
+        "size": 150669289,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.11/Dizo-0.1.11-arm64.dmg"
+      },
+      {
+        "name": "Dizo-0.1.11-x64.dmg",
+        "size": 161287520,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.11/Dizo-0.1.11-x64.dmg"
+      },
+      {
+        "name": "Dizo-android-0.1.11.apk",
+        "size": 42083167,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.11/Dizo-android-0.1.11.apk"
+      },
+      {
+        "name": "Dizo-Setup-0.1.11.exe",
+        "size": 143293314,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.11/Dizo-Setup-0.1.11.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.10",
+    "name": "Dizo 0.1.10",
+    "version": "0.1.10",
+    "publishedAt": "2026-12-20T19:06:12Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.10",
+    "prerelease": false,
+    "body": "## Dizo 0.1.10\n\n- macOS: исправлена ошибка «Сеть недоступна» при запросах (подписки, проверка обновлений). Если Node fetch в собранном macOS-приложении не может подключиться, запрос автоматически повторяется через сетевой стек Chromium (`net.fetch`), который учитывает системный прокси и DNS macOS.\n- macOS DMG: `Dizo-0.1.10-arm64.dmg` / `Dizo-0.1.10-x64.dmg`\n- Windows: `Dizo-Setup-0.1.10.exe`\n- Android: `Dizo-android-0.1.10.apk`\n",
+    "assets": [
+      {
+        "name": "Dizo-0.1.10-arm64.dmg",
+        "size": 150672641,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.10/Dizo-0.1.10-arm64.dmg"
+      },
+      {
+        "name": "Dizo-0.1.10-x64.dmg",
+        "size": 161287452,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.10/Dizo-0.1.10-x64.dmg"
+      },
+      {
+        "name": "Dizo-android-0.1.10.apk",
+        "size": 42083167,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.10/Dizo-android-0.1.10.apk"
+      },
+      {
+        "name": "Dizo-Setup-0.1.10.exe",
+        "size": 143292280,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.10/Dizo-Setup-0.1.10.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.9",
+    "name": "Dizo 0.1.9",
+    "version": "0.1.9",
+    "publishedAt": "2026-12-20T18:56:51Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.9",
+    "prerelease": false,
+    "body": "## Dizo 0.1.9\n\n- Добавлена кнопка **«Вставить»** из буфера обмена в текстовые поля:\n  - форма добавления подписки (ссылка, название);\n  - добавление ссылок/конфигурации и сервера вручную;\n  - настройки существующей подписки (ссылка, название).\n  Кнопка читает системный буфер через Electron (`clipboard.readText`) / Android-мост, поэтому работает на macOS даже если Cmd+V в поле не срабатывает.\n- Windows: `Dizo-Setup-0.1.9.exe`\n- Android: `Dizo-android-0.1.9.apk`\n- macOS: `Dizo-0.1.9-arm64.dmg` / `Dizo-0.1.9-x64.dmg` (собираются workflow и прикрепляются к релизу; подпись ad-hoc — при первом запуске «Всё равно открыть»).\n",
+    "assets": [
+      {
+        "name": "Dizo-0.1.9-arm64.dmg",
+        "size": 150672867,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.9/Dizo-0.1.9-arm64.dmg"
+      },
+      {
+        "name": "Dizo-0.1.9-x64.dmg",
+        "size": 161287365,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.9/Dizo-0.1.9-x64.dmg"
+      },
+      {
+        "name": "Dizo-android-0.1.9.apk",
+        "size": 42083167,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.9/Dizo-android-0.1.9.apk"
+      },
+      {
+        "name": "Dizo-Setup-0.1.9.exe",
+        "size": 143292317,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.9/Dizo-Setup-0.1.9.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.8",
+    "name": "Dizo 0.1.8",
+    "version": "0.1.8",
+    "publishedAt": "2026-12-20T18:53:54Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.8",
+    "prerelease": false,
+    "body": "## Dizo 0.1.8\n\n- macOS: надпись **dizo** в заголовке окна перенесена из левого верхнего угла (рядом с кнопками окна) в правый верхний угол — так она не мешает нативным «светофорчикам».\n- Windows: `Dizo-Setup-0.1.8.exe`\n- Android: `Dizo-android-0.1.8.apk`\n- macOS: `Dizo-0.1.8-arm64.dmg` / `Dizo-0.1.8-x64.dmg` (собираются workflow и прикрепляются к релизу; подпись ad-hoc — при первом запуске «Всё равно открыть»).\n",
+    "assets": [
+      {
+        "name": "Dizo-0.1.8-arm64.dmg",
+        "size": 150669992,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.8/Dizo-0.1.8-arm64.dmg"
+      },
+      {
+        "name": "Dizo-0.1.8-x64.dmg",
+        "size": 161293255,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.8/Dizo-0.1.8-x64.dmg"
+      },
+      {
+        "name": "Dizo-android-0.1.8.apk",
+        "size": 42083167,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.8/Dizo-android-0.1.8.apk"
+      },
+      {
+        "name": "Dizo-Setup-0.1.8.exe",
+        "size": 143291954,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.8/Dizo-Setup-0.1.8.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.7",
+    "name": "Dizo 0.1.7",
+    "version": "0.1.7",
+    "publishedAt": "2026-12-20T18:43:46Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.7",
+    "prerelease": false,
+    "body": "## Dizo 0.1.7\n\nПервый релиз под новым именем **Dizo** (бывший Detent).\n\n### Изменения\n- Полный ребрендинг: название, иконка, окно, трей, установщик, Android-приложение (`com.dizo.app`), документация и ссылки на репозиторий `doctorBax/dizo`.\n- **Windows:** установщик `Dizo-Setup-0.1.7.exe`.\n- **Android:** APK `Dizo-android-0.1.7.apk`, новый пакет `com.dizo.app`, тот же интерфейс и функции.\n- **macOS:** DMG `Dizo-0.1.7-arm64.dmg` и `Dizo-0.1.7-x64.dmg` собираются GitHub Actions и прикрепляются к релизу; подпись ad-hoc — при первом запуске выберите «Всё равно открыть». TUN на macOS пока не реализован, используется системный прокси.\n- При первом запуске десктопная версия переносит конфигурацию из старого профиля Detent (`%APPDATA%\\Detent\\detent.json`), если новый профиль ещё пуст.\n\n### Что уже было в 0.1.6\n- Поддержка Xray/Happ-подписок и балансеров «Авто» (группа `urltest`).\n- Настройки существующей подписки, упрощённое меню подписки.\n- Исправление залипания «Нет сети» на Android при работающем туннеле.\n- Поддержка macOS (системный прокси, трей, обновления через DMG).\n\n### Проверки\n- `npm run typecheck`, юнит-тесты 106/106, Android mock e2e 16/16, сборка APK и Windows-установщика.\n",
+    "assets": [
+      {
+        "name": "Dizo-0.1.7-arm64.dmg",
+        "size": 150670119,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.7/Dizo-0.1.7-arm64.dmg"
+      },
+      {
+        "name": "Dizo-0.1.7-x64.dmg",
+        "size": 161293419,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.7/Dizo-0.1.7-x64.dmg"
+      },
+      {
+        "name": "Dizo-android-0.1.7.apk",
+        "size": 42083167,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.7/Dizo-android-0.1.7.apk"
+      },
+      {
+        "name": "Dizo-Setup-0.1.7.exe",
+        "size": 143291994,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.7/Dizo-Setup-0.1.7.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.6",
+    "name": "Detent 0.1.6",
+    "version": "0.1.6",
+    "publishedAt": "2026-12-20T17:43:43Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.6",
+    "prerelease": false,
+    "body": "## Detent 0.1.6\n\n### Подписки\n- Поддержка Xray-подписок (формат Happ): массив Xray-конфигов импортируется как серверы, а балансер (`leastLoad`, «🇪🇺Авто») — как автоматическая группа sing-box `urltest`, которая сама выбирает лучший канал.\n- Настройки существующей подписки: можно менять ссылку, название, «Представляться как» (User-Agent), отправку HWID, разрешение HTTP, автообновление и интервал.\n- Убрана кнопка обновления, приклеенная к шапке подписки (капсула «Обновить» рядом с «Пинг» осталась). В меню подписки теперь только «Настройки подписки» и «Удалить подписку» с плавным подтверждением.\n\n### macOS\n- Порт приложения на macOS: тот же Electron-интерфейс, анимации, трей в строке меню, подписки, маршрутизация, статистика и обновления.\n- Подключение через системный прокси macOS (`networksetup`) с сохранением и восстановлением прежних настроек; при необходимости macOS запросит пароль администратора.\n- TUN на macOS пока не реализован — режим скрыт в настройках.\n- DMG для Apple Silicon (`arm64`) и Intel (`x64`) собираются GitHub Actions и прикрепляются к релизу; сборка подписана ad-hoc — при первом запуске выберите «Всё равно открыть» в настройках безопасности.\n\n### Android\n- Исправлено залипание состояния «Нет сети · ждём подключения» (серая иконка), когда туннель на самом деле работает: приложение периодически проверяет доступ реальной HTTP-пробой и восстанавливает состояние без перезапуска VPN, а также перепроверяет сеть при возврате в приложение.\n\n### Проверки\n- `npm run typecheck`, юнит-тесты 106/106, Android mock e2e 16/16.\n",
+    "assets": [
+      {
+        "name": "Detent-0.1.6-arm64.dmg",
+        "size": 150669175,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.6/Detent-0.1.6-arm64.dmg"
+      },
+      {
+        "name": "Detent-0.1.6-x64.dmg",
+        "size": 161292570,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.6/Detent-0.1.6-x64.dmg"
+      },
+      {
+        "name": "Detent-android-0.1.6.apk",
+        "size": 42083173,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.6/Detent-android-0.1.6.apk"
+      },
+      {
+        "name": "Detent-Setup-0.1.6.exe",
+        "size": 143291687,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.6/Detent-Setup-0.1.6.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.5",
+    "name": "Detent 0.1.5",
+    "version": "0.1.5",
+    "publishedAt": "2026-12-20T15:30:41Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.5",
+    "prerelease": false,
+    "body": "Detent 0.1.5\n\n- «Дополнительно» в шите добавления подписки теперь полностью прокручивается\n- «Передавать HWID» включён по умолчанию для новых подписок\n- Плавное раскрытие и сворачивание «Дополнительно» без рывка в конце\n- Мягкая виньетка как на розовом акценте теперь на всех цветах (green, blue, cyan, amber, mono)\n- Обновлён баннер README под мягкую виньетку\n",
+    "assets": [
+      {
+        "name": "Detent-android-0.1.5.apk",
+        "size": 42079077,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.5/Detent-android-0.1.5.apk"
+      },
+      {
+        "name": "Detent-Setup-0.1.5.exe",
+        "size": 143286317,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.5/Detent-Setup-0.1.5.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.4",
+    "name": "Detent 0.1.4",
+    "version": "0.1.4",
+    "publishedAt": "2026-12-20T15:14:30Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.4",
+    "prerelease": false,
+    "body": "Detent 0.1.4\n\n- Трей: контекстное меню больше не дёргается при правом клике вместе с MyDockFinder — повторный клик игнорируется, окно меню удерживается на месте\n- Продолговатая кнопка подключения плавно переключает цвет и подпись\n- Настройки: заголовки разделов по центру, в подразделах кнопка «Назад» / Back вместо «Настройки» / Settings\n- Android: из уведомления убрана лишняя подпись Detent\n- Android: исправлены обрывы соединения на серверах без IPv6 (IPv6 отклоняется в туннеле, DNS IPv4-only, MTU 1500)\n- Маршрутизация: убран пункт QUIC, UDP идёт через туннель\n- График трафика за 7 дней и плавная анимация подключения на Android\n- Нижняя кнопка — продолговатая глянцевая капсула с бликами; крупнее кнопка «+»; аккуратный шит добавления сервера\n- Баннер README с orb как в разделе «О программе»\n",
+    "assets": [
+      {
+        "name": "Detent-android-0.1.4.apk",
+        "size": 42079077,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.4/Detent-android-0.1.4.apk"
+      },
+      {
+        "name": "Detent-Setup-0.1.4.exe",
+        "size": 143286422,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.4/Detent-Setup-0.1.4.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.3",
+    "name": "Detent 0.1.3",
+    "version": "0.1.3",
+    "publishedAt": "2026-12-19T23:38:00Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.3",
+    "prerelease": false,
+    "body": "Detent 0.1.3\n\n- Orb-кнопка подключения в стиле иконки приложения и orb :D на странице «О программе»\n- Мягкая виньетка на розовом акценте\n- Умная маршрутизация: QUIC идёт через туннель\n",
+    "assets": [
+      {
+        "name": "Detent-android-0.1.3.apk",
+        "size": 42074981,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.3/Detent-android-0.1.3.apk"
+      },
+      {
+        "name": "Detent-Setup-0.1.3.exe",
+        "size": 123010385,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.3/Detent-Setup-0.1.3.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.2",
+    "name": "Detent 0.1.2",
+    "version": "0.1.2",
+    "publishedAt": "2026-12-19T23:16:27Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.2",
+    "prerelease": false,
+    "body": "Detent 0.1.2\n\n- Навигация как в iOS: разделы настроек и вложенные экраны открываются push-переходом (сдвиг 420 мс, параллакс базового экрана, возврат 340 мс), быстрый тап прерывает анимацию\n- Вкладки: плавный кросс-диссолв и одна переезжающая пилюля в таб-баре/рееле\n- Шит: выезд/закрытие с анимацией, перетаскивание вниз за ручку с резиновым сопротивлением; меню растёт из нажатой кнопки; у диалогов и тостов появились exit-анимации\n- Микровзаимодействия: switch без анимации width, плавный segmented-бегунок, нажатия строк/карточек, обновление пинга, раскрытие скрытых серверов\n- Reduce Motion: пространственные переходы заменяются кроссфейдом 150 мс, декоративные пульсации убраны\n- Unslop/a11y: scrim и тосты — кнопки, видимое кольцо фокуса, focus-trap и возврат фокуса, заголовки секций без CAPS, чистка пунктуации, удалены лишние точки и пульсации\n- Визуал: Главная сбалансирована по вертикали, бейдж режима только для TUN, имя сервера больше не обрезается, в шапке остался сухой текст `detent` без микро-иконки\n- Android: исправлены бесконечные быстрые реконнекты при подключении (монитор сети игнорирует VPN-транспорт, кулдаун реконнекта в мосте)\n- Иконки приложения Windows и Android — с обёрнутым плоским `:D`\n- Android: versionCode 3, versionName 0.1.2\n",
+    "assets": [
+      {
+        "name": "Detent-android-0.1.2.apk",
+        "size": 42074981,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.2/Detent-android-0.1.2.apk"
+      },
+      {
+        "name": "Detent-Setup-0.1.2.exe",
+        "size": 143209667,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.2/Detent-Setup-0.1.2.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.1",
+    "name": "Detent 0.1.1",
+    "version": "0.1.1",
+    "publishedAt": "2026-12-19T22:41:52Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.1",
+    "prerelease": false,
+    "body": "Detent 0.1.1\n\n- Круглая кнопка подключения — глянцевый шар как у иконки приложения (170 px): акцентный при подключении, тёмно-серый с бликами при отключении\n- Плоский белый таймер и иконки, обёрнутые по поверхности шара (Golos Text)\n- Плавные переходы: шар перетекает серый ↔ акцент за 420 мс, иконка и таймер меняются fade-through\n- Иконка в трее Windows: серая при выключенном VPN, в цвете выбранного акцента при включённом (варианты для тёмной/светлой панели задач)\n- Знак в шапке следует выбранному акценту\n- Android: versionCode 2, versionName 0.1.1",
+    "assets": [
+      {
+        "name": "Detent-android-0.1.1.apk",
+        "size": 42062693,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.1/Detent-android-0.1.1.apk"
+      },
+      {
+        "name": "Detent-Setup-0.1.1.exe",
+        "size": 143194648,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.1/Detent-Setup-0.1.1.exe"
+      }
+    ]
+  },
+  {
+    "tag": "v0.1.0",
+    "name": "Detent 0.1.0",
+    "version": "0.1.0",
+    "publishedAt": "2026-12-19T21:58:27Z",
+    "url": "https://github.com/doctorBax/dizo/releases/tag/v0.1.0",
+    "prerelease": false,
+    "body": "Первый публичный релиз Detent.\n\n- Windows: установщик `Detent-Setup-0.1.0.exe` (NSIS, per-user)\n- Android: `Detent-android-0.1.0.apk` (arm64-v8a + armeabi-v7a)\n- Ядро sing-box 1.14.9\n- Глянцевая зелёная иконка-шар, настройки по разделам, палитра акцента (6 цветов)\n- Маршрутизация: Умный / Весь трафик / По правилам / Из подписки, правила для приложений на ПК\n- Авто-переключение и авто-переподключение, kill switch на Android, плитка Quick Settings\n- Проверка обновлений через GitHub Releases (встроена в приложение)",
+    "assets": [
+      {
+        "name": "Detent-android-0.1.0.apk",
+        "size": 42058597,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.0/Detent-android-0.1.0.apk"
+      },
+      {
+        "name": "Detent-Setup-0.1.0.exe",
+        "size": 143006734,
+        "url": "https://github.com/doctorBax/dizo/releases/download/v0.1.0/Detent-Setup-0.1.0.exe"
+      }
+    ]
+  }
+]

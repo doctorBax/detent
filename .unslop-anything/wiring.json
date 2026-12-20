@@ -1,7 +1,136 @@
 {
   "version": 1,
   "targets": [
-    "analytics-server/server.py"
+    "site/assets/site.js",
+    "site/build.mjs",
+    "site/serve.mjs"
   ],
-  "items": []
+  "items": [
+    {
+      "kind": "file",
+      "value": "site/assets/site.js",
+      "file": "site/assets/site.js",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "site/build.mjs",
+      "file": "site/build.mjs",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "#main",
+      "line": 93,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "link",
+      "value": "index.html",
+      "line": 96,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "link",
+      "value": "index.html",
+      "line": 110,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "link",
+      "value": "changelog.html",
+      "line": 183,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "link",
+      "value": "#download",
+      "line": 239,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "link",
+      "value": "docs.html",
+      "line": 240,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "link",
+      "value": "docs.html",
+      "line": 274,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "link",
+      "value": "$1",
+      "line": 313,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "o-shade",
+      "line": 37,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "o-sheen",
+      "line": 37,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "o-clip",
+      "line": 37,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "main",
+      "line": 104,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "download",
+      "line": 148,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "windows",
+      "line": 158,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "macos",
+      "line": 165,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "android",
+      "line": 175,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "features",
+      "line": 249,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "id",
+      "value": "start",
+      "line": 269,
+      "file": "site/build.mjs"
+    },
+    {
+      "kind": "file",
+      "value": "site/serve.mjs",
+      "file": "site/serve.mjs",
+      "line": 1
+    }
+  ]
 }
