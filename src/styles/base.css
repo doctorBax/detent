@@ -126,9 +126,11 @@ svg {
 
 /* The "Авто" chip sits on the vertical axis of the connect button (which is centred
    in the content area: the window, or the area right of the rail in the wide layout). */
-/* macOS hiddenInset title bar: native traffic lights occupy the top-left corner. */
+/* macOS hiddenInset title bar: native traffic lights occupy the top-left corner, so the
+   wordmark sits in the top-right corner instead. */
 html[data-platform='darwin'] .titlebar__brand {
-  left: 82px;
+  left: auto;
+  right: var(--pad-x);
 }
 
 .titlebar__center {

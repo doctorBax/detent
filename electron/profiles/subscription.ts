@@ -2,7 +2,7 @@
 import { MAX_UPDATE_INTERVAL_MIN, type Subscription } from '../../shared/types';
 import type { Identity } from '../data/store';
 
-export const DIZO_VERSION = '0.1.7';
+export const DIZO_VERSION = '0.1.8';
 export const HAPP_VERSION = '4.11.2';
 export const INCY_VERSION = '4.0.1';
 const MAX_BODY = 8 * 1024 * 1024;

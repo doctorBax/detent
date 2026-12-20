@@ -105,7 +105,7 @@ DizoVpnService (VpnService + libbox CommandServerHandler + PlatformInterface)
 cd C:\PROJECTS\dizo
 $env:JAVA_HOME = 'C:\PROJECTS\_tc\jdk\jdk-17.0.21.1+2'      # JDK 17
 $env:ANDROID_HOME = 'C:\PROJECTS\_tc\android-sdk'           # SDK с build-tools;36.0.0 и platforms;android-36
-npm run dist:android                                        # → release/Dizo-android-0.1.7.apk
+npm run dist:android                                        # → release/Dizo-android-0.1.8.apk
 npm run test:android                                        # UI + bridge в Chrome с mock-мостом
 ```
 
@@ -137,7 +137,7 @@ gomobile bind -v -o libbox.aar -target android/arm64,android/arm -androidapi 24 
 
 ## Установка
 
-- `adb install -r release/Dizo-android-0.1.7.apk` или скопировать APK на телефон и открыть
+- `adb install -r release/Dizo-android-0.1.8.apk` или скопировать APK на телефон и открыть
   (разрешить установку из неизвестных источников).
 - При первом подключении Android спросит разрешение на VPN — без него туннель не поднять.
 - Минимальная версия — Android 7.0 (API 24); целевая — 34.
